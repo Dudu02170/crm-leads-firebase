@@ -11,7 +11,7 @@
 - Editar um lead com segmento legado fora das opções fixas preserva esse valor. Voltar à tabela após editar no funil mostra o valor atualizado.
 
 ## Como testar
-`cd qa && npm install && npm test` com Node.js 22+ e Chrome. Trinta cenários Selenium, mantendo os onze anteriores. Resultado e logs finais no PR da funcionalidade. Verificações locais: sintaxe do script, sintaxe dos testes, diff --check e helpers reais de validação de calendário.
+`cd qa && npm install && npm test` com Node.js 22+ e Chrome. Trinta e três cenários Selenium, mantendo os onze anteriores. Resultado e logs finais no PR da funcionalidade. Verificações locais: sintaxe do script, sintaxe dos testes, diff --check e helpers reais de validação de calendário.
 
 ## Dependência e limites
 Parte da branch `qa/test-automation`, do PR #1 ainda aberto. Revisar/integrar a suíte antes de retargetar a funcionalidade para main, sem duplicar commits, merge automático ou force-push. Não há AGENTS.md no checkout nem nos diretórios ancestrais consultados.
@@ -59,3 +59,14 @@ Reconfirmado por inspeção em 425ada3: deleteLead aguarda remove do lead, depoi
 Aceitação: manter confirmação/cancelamento existente; rejeição de lead ou atividade preserva todos os dados e permite nova tentativa. Durante espera, Removendo... bloqueia repetição e ações sobre o mesmo lead; funil não abre editor desse lead. Outros leads/atividades permanecem iguais. Sucesso remove exatamente o escolhido e acrescenta uma atividade no mesmo lote de dois caminhos. Dois novos cenários Selenium, total vigente 30, com hooks existentes e adaptador inalterado. As 28 regressões anteriores permanecem sem alteração. Erro apresenta mensagem e reabilita ações.
 
 Limites: atomização do contrato simulado em memória, não teste de Firebase real, regras, concorrência entre clientes ou exclusão condicional em servidor. O bloqueio é local. Não apaga histórico anterior nem realiza mensagens externas. Próxima validação continua sendo Firebase Emulator para regras/rejeições do lote e persistência real. Como testar: cd qa && npm install && npm test (Node 22 e Chrome); evidência final no PR #2/Actions.
+
+
+## QA-CRM-005 — Datas UTC e blocos de 24 horas divergiam do calendário local
+
+Reconfirmado em `2c00d7f`: às 22h30 de 29/11 em São Paulo, novo lead recebia 30/11 pelo ISO UTC e um contato de hoje aparecia com 1d. Em UTC+14, às 00h30 de 30/11, contato de ontem aparecia com 0d. Isso afetava acompanhamento e cores de dias parado.
+
+Correção: novo lead usa o helper de hoje local já existente. Dias parado passa a comparar os dias do calendário local por suas datas ISO, independentemente da hora ou de um dia ter 23/25 horas. Datas válidas salvas continuam intactas; datas ausentes/inválidas mostram — e não são migradas. Futuras continuam representando diferença negativa.
+
+Aceitação: novo lead noturno em São Paulo salva o dia local e mostra 0d; ontem em UTC+14 mostra 1d e o agendamento de hoje continua Hoje; no dia de mudança do horário de verão, sete dias continuam 7d/aviso. Reabrir/cancelar edição preserva datas e consulta não grava. Três cenários Selenium novos com relógio/fuso do Chrome controlados antes da carga, mantendo os 30 anteriores e o adaptador Firebase inalterados. Controles de data continuam via ISO no DOM, sem validação do calendário visual. Resultados/logs finais devem ser conferidos no PR #2.
+
+Limites: o dia de referência continua sendo o fuso do navegador, não um fuso compartilhado do servidor. Sem Firebase real, concorrência, notificações ou mudança de dados anteriores. Executar `cd qa && npm install && npm test`.

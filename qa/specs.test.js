@@ -592,3 +592,60 @@ scenario('exclusao em espera bloqueia repeticao e edicao e grava remocao com ati
  assert.equal(keys.filter(k=>k.startsWith('activity/')).length,1);
  assert.match(Object.values(saved.activity).at(-1).action,/removeu.*Ana QA/);
 });
+
+async function fixedCalendar(p,timezone,instant){
+ // Relógio/fuso do navegador controlados somente neste cenário, antes de carregar a aplicação.
+ await p.driver.sendDevToolsCommand('Emulation.setTimezoneOverride',{timezoneId:timezone});
+ await p.driver.sendDevToolsCommand('Page.addScriptToEvaluateOnNewDocument',{source:`{
+  const NativeDate=Date,instant=${Date.parse(instant)};
+  class FixedDate extends NativeDate {
+   constructor(...args){super(...(args.length?args:[instant]));}
+   static now(){return instant;}
+  }
+  window.Date=FixedDate;
+ }`});
+}
+async function idleFor(p,id){
+ return p.driver.executeScript(`const row=document.querySelector('[data-contact-id="'+arguments[0]+'"]').closest('tr');
+ return {text:row.querySelector('.days-idle').textContent,cls:row.querySelector('.days-idle span').className};`,id);
+}
+scenario('noite em Sao Paulo usa hoje local no novo lead e mostra zero dias parado',async p=>{
+ await fixedCalendar(p,'America/Sao_Paulo','2026-11-30T01:30:00Z');await login(p);const before=await crmState(p);
+ await p.click('button[onclick="openModal()"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-11-29');
+ await p.fill('#f-nome','Noite QA');await p.fill('#f-ig','@noite.qa');
+ await p.click('button[onclick="saveLead()"]');await p.waitText('#tbody','Noite QA');
+ const saved=await crmState(p),id=Object.keys(saved.leads).find(id=>saved.leads[id].nome==='Noite QA');
+ assert.ok(id);assert.equal(saved.leads[id].data,'2026-11-29');
+ assert.deepEqual(await idleFor(p,id),{text:'0d',cls:'days-badge days-ok'});
+ assert.equal(await (await p.element(`[data-contact-id="${id}"]`)).isEnabled(),false);
+ assert.deepEqual(saved.leads.qa1,before.leads.qa1);assert.deepEqual(saved.leads.qa2,before.leads.qa2);
+ assert.equal(Object.values(saved.activity).length,1);
+});
+scenario('virada do dia em UTC mais 14 conta ontem como um dia e mantem agenda de hoje',async p=>{
+ await fixedCalendar(p,'Pacific/Kiritimati','2026-11-29T10:30:00Z');await login(p);const original=await crmState(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ await p.driver.executeScript(`document.getElementById('f-data').value='2026-11-29';document.getElementById('f-proximo').value='2026-11-30';`);
+ await p.click('button[onclick="saveLead()"]');
+ await p.driver.wait(()=>p.driver.executeScript("return !document.getElementById('modal-overlay').classList.contains('open')"),10000);
+ assert.deepEqual(await idleFor(p,'qa1'),{text:'1d',cls:'days-badge days-ok'});
+ const saved=await crmState(p),writes=await crmWrites(p);
+ assert.equal(saved.leads.qa1.data,'2026-11-29');assert.equal(saved.leads.qa1.proximoContato,'2026-11-30');
+ assert.deepEqual(saved.leads.qa2,original.leads.qa2);
+ await p.select('#filter-agenda','pendente');await p.waitText('#tbody','Hoje · 30/11/2026');
+ assert.deepEqual(await crmState(p),saved);assert.deepEqual(await crmWrites(p),writes,'consultar nao regrava datas');
+});
+scenario('dia de horario de verao mantem sete dias no alerta e preserva data ao editar',async p=>{
+ await fixedCalendar(p,'America/New_York','2026-03-09T03:30:00Z');await login(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-01-01','edicao preserva data existente');
+ await p.driver.executeScript("document.getElementById('f-data').value='2026-03-01'");
+ await p.click('button[onclick="saveLead()"]');
+ await p.driver.wait(()=>p.driver.executeScript("return !document.getElementById('modal-overlay').classList.contains('open')"),10000);
+ assert.deepEqual(await idleFor(p,'qa1'),{text:'7d',cls:'days-badge days-warn'});
+ const before=await crmState(p),writes=await crmWrites(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-03-01');
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+});

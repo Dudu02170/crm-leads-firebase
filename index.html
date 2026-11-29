@@ -372,7 +372,11 @@ function nextContactBadge(value) {
   const cls=value<today?'days-late':value===today?'days-warn':'days-ok';
   return `<span class="days-badge ${cls}">${label} · ${day}/${month}/${year}</span>`;
 }
-function daysSince(d) { if(!d) return null; return Math.floor((new Date()-new Date(d))/(1000*60*60*24)); }
+function daysSince(d) {
+  if(!validContactDate(d))return null;
+  // Compara dias do calendário local, sem depender da hora ou da duração do dia no fuso.
+  return Math.round((Date.parse(todayLocalISO()+'T00:00:00Z')-Date.parse(d+'T00:00:00Z'))/86400000);
+}
 function daysBadge(d) {
   const n = daysSince(d);
   if(n===null) return '—';
@@ -562,7 +566,7 @@ function openModal(id=null) {
   segment.value=l.seg||'Artesanato/Ateliê';
   document.getElementById('f-status').value=l.status||'Prospect';
   document.getElementById('f-interesse').value=l.interesse||'';
-  document.getElementById('f-data').value=l.data||new Date().toISOString().slice(0,10);
+  document.getElementById('f-data').value=l.data||todayLocalISO();
   document.getElementById('f-proximo').value=validContactDate(l.proximoContato)?l.proximoContato:'';
   document.getElementById('f-notas').value=l.notas||'';
   document.getElementById('modal-overlay').classList.add('open');

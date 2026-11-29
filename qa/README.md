@@ -54,3 +54,6 @@ Dois novos cenários Selenium, total vigente 28, exercitam cadastro com falha de
 QA-CRM-004: exclusão confirmada envia a remoção do lead (null) e a nova atividade em um só update multipath. Falha preserva lead/histórico e apresenta erro, com retry. Durante espera o botão mostra Removendo... e bloqueia ações sobre o registro, inclusive abertura do editor pelo funil. Não remove outros leads ou atividades anteriores.
 
 Dois cenários Selenium novos, total vigente 30, cobrem rejeição de lead/atividade e recuperação; espera, repetição/edição bloqueadas, preservação de outro lead/histórico e um lote com exatamente dois caminhos. Os 28 testes anteriores, a confirmação/cancelamento existente e o adaptador foram mantidos. Firebase em memória não comprova SDK/regras, durabilidade ou concorrência reais. Sintaxe/diff --check locais; resultado final no Actions do PR #2.
+
+
+QA-CRM-005: três regressões de calendário local adicionais (33 cenários no total) controlam relógio/fuso do Chrome via CDP antes de carregar a aplicação. Verificam novo lead à noite em São Paulo, ontem em UTC+14 e o limite de sete dias na mudança do horário de verão de Nova York. Mantêm a interface e o adaptador existentes; não são testes de relógio/servidor Firebase real. Datas por ISO no controle, sem testar o seletor visual do navegador.
