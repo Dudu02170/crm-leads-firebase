@@ -11,7 +11,7 @@
 - Editar um lead com segmento legado fora das opções fixas preserva esse valor. Voltar à tabela após editar no funil mostra o valor atualizado.
 
 ## Como testar
-`cd qa && npm install && npm test` com Node.js 22+ e Chrome. Trinta e três cenários Selenium, mantendo os onze anteriores. Resultado e logs finais no PR da funcionalidade. Verificações locais: sintaxe do script, sintaxe dos testes, diff --check e helpers reais de validação de calendário.
+`cd qa && npm install && npm test` com Node.js 22+ e Chrome. 36 cenários Selenium, mantendo os 33 anteriores. Resultado e logs finais no PR da funcionalidade. Verificações locais: sintaxe do script, sintaxe dos testes, diff --check e helpers reais de validação de calendário.
 
 ## Dependência e limites
 Parte da branch `qa/test-automation`, do PR #1 ainda aberto. Revisar/integrar a suíte antes de retargetar a funcionalidade para main, sem duplicar commits, merge automático ou force-push. Não há AGENTS.md no checkout nem nos diretórios ancestrais consultados.
@@ -70,3 +70,10 @@ Correção: novo lead usa o helper de hoje local já existente. Dias parado pass
 Aceitação: novo lead noturno em São Paulo salva o dia local e mostra 0d; ontem em UTC+14 mostra 1d e o agendamento de hoje continua Hoje; no dia de mudança do horário de verão, sete dias continuam 7d/aviso. Reabrir/cancelar edição preserva datas e consulta não grava. Três cenários Selenium novos com relógio/fuso do Chrome controlados antes da carga, mantendo os 30 anteriores e o adaptador Firebase inalterados. Controles de data continuam via ISO no DOM, sem validação do calendário visual. Resultados/logs finais devem ser conferidos no PR #2.
 
 Limites: o dia de referência continua sendo o fuso do navegador, não um fuso compartilhado do servidor. Sem Firebase real, concorrência, notificações ou mudança de dados anteriores. Executar `cd qa && npm install && npm test`.
+
+## Filtrar acompanhamento por responsável
+Entrega: seletor Todos os responsáveis / Sem responsável / nome cadastrado na tabela. Combina com busca/status/segmento/agenda/ordenação existentes, sem alterar leads ou atividades. Valores não vazios de owner string são opções textuais distintas; ausente, vazio ou whitespace entram em Sem responsável. Não migra dados nem infere proprietário por login/email. Nomes iguais continuam agrupados pelo texto, pois owner existente não é UID. Valores prefixados distinguem nome literal Sem responsável da opção de ausência.
+
+Aceitação: fila por data do responsável mantém ordenação e demais filtros; resultado vazio/limpeza preservam dados; opções tratam marcação como texto. Seleção permanece ao alternar telas e receber snapshot enquanto o nome ainda existir; se o último lead desse responsável mudar, a seleção volta a Todos para não deixar filtro sem opção. Opções se recompõem em renderAll inclusive se o funil estiver aberto. O filtro vale só para tabela; funil e indicadores mantêm escopo global.
+
+Três cenários Selenium novos, total 36: interseção completa/ordenação/restauração sem escrita; ausência/nome literal/marcação e ida ao funil; evento de dados do adaptador atualizando opções e preservando/limpando seleção. Fixture explícita ?qaOwners=mixed mantém a padrão dos 33 anteriores e o contrato do adaptador; relógio/fuso controlados no Chrome como nos testes anteriores. Evento simulado não prova concorrência ou Firebase real. Sintaxe/verificação local do filtro; logs/resultado no Actions/PR #2. Sem backend Java, dependência/migração/serviço novo ou mensagem externa. Firebase Emulator/regras/durabilidade e outros navegadores continuam pendentes. Mesma branch feat/proximo-contato, dependente do PR #1 aberto, sem merge/force-push.

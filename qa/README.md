@@ -57,3 +57,6 @@ Dois cenários Selenium novos, total vigente 30, cobrem rejeição de lead/ativi
 
 
 QA-CRM-005: três regressões de calendário local adicionais (33 cenários no total) controlam relógio/fuso do Chrome via CDP antes de carregar a aplicação. Verificam novo lead à noite em São Paulo, ontem em UTC+14 e o limite de sete dias na mudança do horário de verão de Nova York. Mantêm a interface e o adaptador existentes; não são testes de relógio/servidor Firebase real. Datas por ISO no controle, sem testar o seletor visual do navegador.
+
+## Filtro de responsável
+Total vigente: 36 Selenium, com os 33 anteriores intactos. Três novos cenários verificam interseção com busca/status/segmento/agenda/ordenação; ausência, nome literal e marcação segura; seleção preservada entre telas/eventos de dados e limpeza quando a última ocorrência desaparece. Fixture somente em ?qaOwners=mixed, sem alterar os cenários padrão. Compara leads/atividades e gravações para confirmar consulta sem escrita. Atualizações emitidas pelo adaptador QA são dados fictícios em memória, sem Firebase/concorrência reais. Sem backend Java; limites e critérios em CONTINUITY.md. Resultado/JUnit no Actions/PR #2.

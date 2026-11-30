@@ -218,6 +218,10 @@
         <select id="filter-seg" onchange="renderTable()">
           <option value="">Todos os segmentos</option>
         </select>
+        <select id="filter-owner" aria-label="Filtrar por responsável" onchange="renderTable()">
+          <option value="">Todos os responsáveis</option>
+          <option value="none">Sem responsável</option>
+        </select>
         <select id="filter-agenda" aria-label="Filtrar próximos contatos" onchange="renderTable()">
           <option value="">Todos os agendamentos</option>
           <option value="pendente">Hoje ou atrasados</option>
@@ -449,11 +453,15 @@ function getFiltered() {
   const fs=(document.getElementById('filter-status')||{}).value||'';
   const fg=(document.getElementById('filter-seg')||{}).value||'';
   const agenda=document.getElementById('filter-agenda').value;
+  const owner=document.getElementById('filter-owner').value;
   const today=todayLocalISO();
   return Object.entries(leads).filter(([id,l])=>{
     if(q&&!l.nome?.toLowerCase().includes(q)&&!l.ig?.toLowerCase().includes(q)&&!l.seg?.toLowerCase().includes(q))return false;
     if(fs&&l.status!==fs)return false;
     if(fg&&l.seg!==fg)return false;
+    const assigned=leadOwner(l);
+    if(owner==='none'&&assigned)return false;
+    if(owner.startsWith('owner:')&&assigned!==owner.slice(6))return false;
     const scheduled=validContactDate(l.proximoContato);
     if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
     if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
@@ -462,7 +470,7 @@ function getFiltered() {
   }).map(([id,l])=>({...l,id}));
 }
 
-function renderAll() { renderStats();renderSegFilter();if(currentTab==='leads')renderTable();if(currentTab==='kanban')renderKanban(); }
+function renderAll() { renderStats();renderSegFilter();renderOwnerFilter();if(currentTab==='leads')renderTable();if(currentTab==='kanban')renderKanban(); }
 
 function renderStats() {
   const all=Object.values(leads);
@@ -482,6 +490,17 @@ function renderSegFilter() {
   const segs=[...new Set(Object.values(leads).map(l=>l.seg))].filter(Boolean).sort();
   const sel=document.getElementById('filter-seg');const cur=sel?.value||'';
   if(sel)sel.replaceChildren(new Option('Todos os segmentos',''),...segs.map(s=>new Option(s,s,false,s===cur)));
+}
+
+function leadOwner(lead) {
+  return typeof lead.owner==='string'&&lead.owner.trim()?lead.owner:'';
+}
+function renderOwnerFilter() {
+  const sel=document.getElementById('filter-owner');if(!sel)return;
+  const cur=sel.value,owners=[...new Set(Object.values(leads).map(leadOwner).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  sel.replaceChildren(new Option('Todos os responsáveis',''),new Option('Sem responsável','none',false,cur==='none'),
+    ...owners.map(owner=>new Option('Responsável: '+owner,'owner:'+owner,false,'owner:'+owner===cur)));
 }
 
 function compareNextContact(a,b) {

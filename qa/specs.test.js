@@ -1,6 +1,6 @@
 import { scenario, assert, By, until } from './support.js';
-async function login(p){
- await p.open();await p.fill('#login-email','qa@example.test');await p.fill('#login-pass','SenhaQA123!');
+async function login(p,path='/'){
+ await p.open(path);await p.fill('#login-email','qa@example.test');await p.fill('#login-pass','SenhaQA123!');
  await p.click('#auth-login button');await p.waitText('#user-chip','Pessoa QA');await p.waitText('#tbody','Ana QA');
 }
 scenario('credencial invalida apresenta erro',async p=>{
@@ -647,5 +647,47 @@ scenario('dia de horario de verao mantem sete dias no alerta e preserva data ao 
  await p.click('button[onclick="openModal(\'qa1\')"]');
  assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-03-01');
  await p.click('#modal-overlay button[onclick="closeModal()"]');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+});
+
+async function ownerFixture(p){
+ await fixedCalendar(p,'America/Sao_Paulo','2026-11-30T15:00:00Z');await login(p,'/?qaOwners=mixed');
+}
+scenario('responsavel combina agenda busca status segmento e ordenacao sem gravar',async p=>{
+ await ownerFixture(p);const before=await crmState(p),writes=await crmWrites(p);
+ await p.select('#filter-owner','owner:Ana Equipe QA');assert.deepEqual(await listedIds(p),['qa3','qa1']);
+ await p.select('#order-leads','proximo');assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ await p.select('#filter-agenda','pendente');await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');
+ assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ await p.fill('#search','Carla');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
+ await p.fill('#search','');await p.select('#filter-status','');await p.select('#filter-seg','');await p.select('#filter-agenda','');await p.select('#filter-owner','');await p.select('#order-leads','updated');
+ assert.deepEqual(await listedIds(p),['qa7','qa6','qa5','qa4','qa3','qa1','qa2']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+});
+scenario('filtro distingue leads sem responsavel de nomes literais e mantem selecao entre telas',async p=>{
+ await ownerFixture(p);const before=await crmState(p),writes=await crmWrites(p);
+ await p.select('#filter-owner','none');assert.deepEqual(await listedIds(p),['qa7','qa4']);
+ await p.select('#filter-owner','owner:Sem responsável');assert.deepEqual(await listedIds(p),['qa6']);
+ const owner='<span id="qa-owner-mark">Equipe & "QA"</span>';
+ await p.select('#filter-owner','owner:'+owner);assert.deepEqual(await listedIds(p),['qa5']);await p.waitText('#tbody',owner);
+ const optionText=await p.driver.executeScript('return [...document.getElementById("filter-owner").options].find(o=>o.value===arguments[0]).textContent','owner:'+owner);
+ assert.equal(optionText,'Responsável: '+owner);assert.equal(await p.driver.executeScript('return document.getElementById("qa-owner-mark")'),null);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.element('#kanban');
+ await p.click('button[onclick="switchTab(\'leads\')"]');assert.deepEqual(await listedIds(p),['qa5']);
+ assert.equal(await (await p.element('#filter-owner')).getAttribute('value'),'owner:'+owner);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+});
+scenario('opcoes de responsavel acompanham snapshot preservam selecao valida e liberam filtro obsoleto',async p=>{
+ await ownerFixture(p);await p.select('#filter-owner','owner:Ana Equipe QA');
+ // Evento de dados do adaptador isolado; não é cliente concorrente ou Firebase real.
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa3/owner':'Nova Equipe QA'}).then(()=>done(),e=>done(String(e)));`);
+ assert.equal(await (await p.element('#filter-owner')).getAttribute('value'),'owner:Ana Equipe QA');assert.deepEqual(await listedIds(p),['qa1']);
+ assert.equal(await p.driver.executeScript('return [...document.getElementById("filter-owner").options].filter(o=>o.value==="owner:Nova Equipe QA").length'),1);
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa1/owner':null}).then(()=>done(),e=>done(String(e)));`);
+ assert.equal(await (await p.element('#filter-owner')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return [...document.getElementById("filter-owner").options].some(o=>o.value==="owner:Ana Equipe QA")'),false);
+ const before=await crmState(p),writes=await crmWrites(p);await p.select('#filter-owner','none');assert.deepEqual(await listedIds(p),['qa7','qa4','qa1']);
+ await p.select('#filter-owner','owner:Nova Equipe QA');assert.deepEqual(await listedIds(p),['qa3']);
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
 });
