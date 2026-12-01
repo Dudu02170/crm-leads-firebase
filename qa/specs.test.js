@@ -70,7 +70,7 @@ scenario('cancelar exclusao preserva lead e confirmar remove',async p=>{
 
 const crmState=p=>p.driver.executeScript('return structuredClone({leads:window.__qaDb.leads,activity:window.__qaDb.activity})');
 const crmWrites=p=>p.driver.executeScript("return window.__qaWrites.filter(w=>w.path.startsWith('leads/')||w.path.startsWith('activity/'))");
-const leadEditPaths=id=>['nome','ig','wa','seg','status','interesse','cidade','data','proximoContato','notas','owner','updatedAt'].map(key=>`leads/${id}/${key}`);
+const leadEditPaths=id=>['nome','ig','wa','seg','status','interesse','cidade','data','proximoContato','notas','updatedAt'].map(key=>`leads/${id}/${key}`);
 scenario('editar mantendo o proprio instagram atualiza somente o lead escolhido',async p=>{
  await login(p);const original=await crmState(p);
  await p.click('button[onclick="openModal(\'qa1\')"]');
@@ -551,7 +551,7 @@ scenario('editar com falha de lead ou atividade conserva rascunho e campos desco
  const updates=await p.driver.executeScript('return window.__qaAtomicUpdates');assert.equal(updates.length,batches+1);
  const keys=Object.keys(updates.at(-1));
  assert.deepEqual(keys.filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa1').sort());
- assert.equal(keys.filter(k=>k.startsWith('activity/')).length,1);assert.equal(keys.length,13);
+ assert.equal(keys.filter(k=>k.startsWith('activity/')).length,1);assert.equal(keys.length,12);
 });
 
 scenario('exclusao rejeitada por lead ou atividade preserva registros e permite tentar novamente',async p=>{
@@ -690,4 +690,64 @@ scenario('opcoes de responsavel acompanham snapshot preservam selecao valida e l
  const before=await crmState(p),writes=await crmWrites(p);await p.select('#filter-owner','none');assert.deepEqual(await listedIds(p),['qa7','qa4','qa1']);
  await p.select('#filter-owner','owner:Nova Equipe QA');assert.deepEqual(await listedIds(p),['qa3']);
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+});
+
+async function saveEditorAndWait(p){
+ await p.click('#save-lead-btn');
+ await p.driver.wait(()=>p.driver.executeScript('return !document.getElementById("modal-overlay").classList.contains("open")'),10000);
+}
+const atomicBatches=p=>p.driver.executeScript('return structuredClone(window.__qaAtomicUpdates)');
+scenario('edicao conserva responsavel e fila enquanto novo lead recebe autor conectado',async p=>{
+ await ownerFixture(p);await p.select('#filter-owner','owner:Ana Equipe QA');await p.select('#order-leads','proximo');
+ const before=await crmState(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.fill('#f-nome','Ana Revisada QA');await p.fill('#f-cidade','Cidade Revisada QA');await p.fill('#f-notas','Acompanhamento preservado QA');
+ await saveEditorAndWait(p);const edited=await crmState(p);
+ assert.equal(edited.leads.qa1.owner,before.leads.qa1.owner);assert.equal(edited.leads.qa1.proximoContato,before.leads.qa1.proximoContato);
+ assert.equal(edited.leads.qa1.cidade,'Cidade Revisada QA');assert.equal(edited.leads.qa1.notas,'Acompanhamento preservado QA');
+ for(const [id,l] of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(edited.leads[id],l);
+ assert.equal(await (await p.element('#filter-owner')).getAttribute('value'),'owner:Ana Equipe QA');assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ const batch=(await atomicBatches(p)).at(-1);assert.equal(Object.hasOwn(batch,'leads/qa1/owner'),false);
+ assert.deepEqual(Object.keys(batch).filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa1').sort());
+ assert.equal(Object.values(edited.activity).at(-1).who,'Pessoa QA');assert.match(Object.values(edited.activity).at(-1).action,/editou.*Ana Revisada QA/);
+ await p.click('button[onclick="openModal()"]');await p.fill('#f-nome','Novo Responsável QA');await p.fill('#f-ig','@novo.responsavel.qa');await saveEditorAndWait(p);
+ const saved=await crmState(p),id=Object.keys(saved.leads).find(id=>saved.leads[id].nome==='Novo Responsável QA');assert.ok(id);
+ assert.equal(saved.leads[id].owner,'Pessoa QA');assert.equal(saved.leads[id].createdAt,saved.leads[id].updatedAt);
+ for(const [oldId,l] of Object.entries(edited.leads))assert.deepEqual(saved.leads[oldId],l);
+ assert.equal(Object.keys(saved.leads).length,Object.keys(before.leads).length+1);assert.equal(Object.keys(saved.activity).length,2);
+ assert.equal(Object.values(saved.activity).at(-1).who,'Pessoa QA');assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ await p.select('#filter-owner','owner:Pessoa QA');assert.deepEqual(await listedIds(p),[id]);
+});
+scenario('editar lead sem responsavel vazio ou literal preserva campo original sem atribuir autor',async p=>{
+ await ownerFixture(p);
+ for(const id of ['qa4','qa7','qa5']){
+  await p.select('#filter-owner','');const before=await crmState(p);
+  await p.click('button[onclick="openModal(\''+id+'\')"]');await p.fill('#f-cidade','Cidade '+id+' QA');await saveEditorAndWait(p);
+  const saved=await crmState(p),original=before.leads[id];
+  assert.equal(Object.hasOwn(saved.leads[id],'owner'),Object.hasOwn(original,'owner'));assert.equal(saved.leads[id].owner,original.owner);
+  assert.equal(saved.leads[id].cidade,'Cidade '+id+' QA');assert.equal(Object.hasOwn((await atomicBatches(p)).at(-1),'leads/'+id+'/owner'),false);
+  for(const [other,l] of Object.entries(before.leads))if(other!==id)assert.deepEqual(saved.leads[other],l);
+  assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);assert.equal(Object.values(saved.activity).at(-1).who,'Pessoa QA');
+ }
+ await p.select('#filter-owner','none');assert.deepEqual((await listedIds(p)).sort(),['qa4','qa7']);
+ const owner='<span id="qa-owner-mark">Equipe & "QA"</span>';await p.select('#filter-owner','owner:'+owner);assert.deepEqual(await listedIds(p),['qa5']);
+ await p.waitText('#tbody',owner);assert.equal(await p.driver.executeScript('return document.getElementById("qa-owner-mark")'),null);
+});
+scenario('falha e retry da edicao nao sobrescrevem responsavel atualizado durante espera',async p=>{
+ await ownerFixture(p);const before=await crmState(p);
+ await p.click('button[onclick="openModal(\'qa2\')"]');await p.fill('#f-cidade','Cidade Retry QA');await p.fill('#f-notas','Nota mantida QA');
+ await p.driver.executeScript('window.__qaFailNextActivityWrite=true');await p.click('#save-lead-btn');await p.alert(/Não foi possível salvar o lead/);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await atomicBatches(p),[]);assert.deepEqual(await crmWrites(p),[]);
+ assert.equal(await (await p.element('#f-cidade')).getAttribute('value'),'Cidade Retry QA');assert.equal(await (await p.element('#f-notas')).getAttribute('value'),'Nota mantida QA');
+ await p.driver.executeScript('window.__qaHoldNextLeadWrite=true');await p.click('#save-lead-btn');await p.waitText('#save-lead-btn','Salvando...');
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaReleaseLeadWrite==="function"'),10000);
+ assert.equal(await (await p.element('#save-lead-btn')).isEnabled(),false);
+ // Evento isolado do adaptador durante o lote retido; não comprova concorrência Firebase real.
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa2/owner':'Equipe Atualizada QA'}).then(()=>done(),e=>done(String(e)));`);
+ assert.equal((await crmState(p)).leads.qa2.owner,'Equipe Atualizada QA');
+ await p.driver.executeScript('window.__qaReleaseLeadWrite()');await p.driver.wait(()=>p.driver.executeScript('return !document.getElementById("modal-overlay").classList.contains("open")'),10000);
+ const saved=await crmState(p);assert.equal(saved.leads.qa2.owner,'Equipe Atualizada QA');assert.equal(saved.leads.qa2.cidade,'Cidade Retry QA');assert.equal(saved.leads.qa2.notas,'Nota mantida QA');
+ assert.equal(saved.leads.qa2.proximoContato,before.leads.qa2.proximoContato);for(const [id,l] of Object.entries(before.leads))if(id!=='qa2')assert.deepEqual(saved.leads[id],l);
+ const batches=await atomicBatches(p);assert.equal(batches.length,2);assert.equal(Object.hasOwn(batches.at(-1),'leads/qa2/owner'),false);
+ assert.deepEqual(Object.keys(batches.at(-1)).filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa2').sort());
+ assert.equal(Object.keys(saved.activity).length,1);assert.equal(Object.values(saved.activity)[0].who,'Pessoa QA');
 });

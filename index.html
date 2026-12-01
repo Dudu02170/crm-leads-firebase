@@ -616,7 +616,7 @@ async function saveLead() {
   }
   const oldStatus=editingId?leads[editingId]?.status:null;
   const newStatus=document.getElementById('f-status').value;
-  const data={nome,ig,wa:document.getElementById('f-wa').value.trim(),seg:document.getElementById('f-seg').value,status:newStatus,interesse:document.getElementById('f-interesse').value.trim(),cidade:document.getElementById('f-cidade').value.trim(),data:document.getElementById('f-data').value,proximoContato,notas:document.getElementById('f-notas').value.trim(),owner:currentUser.displayName||currentUser.email.split('@')[0],updatedAt:Date.now()};
+  const data={nome,ig,wa:document.getElementById('f-wa').value.trim(),seg:document.getElementById('f-seg').value,status:newStatus,interesse:document.getElementById('f-interesse').value.trim(),cidade:document.getElementById('f-cidade').value.trim(),data:document.getElementById('f-data').value,proximoContato,notas:document.getElementById('f-notas').value.trim(),updatedAt:Date.now()};
   const who=currentUser.displayName||currentUser.email.split('@')[0];
   savingLead=true;
   const controls=Array.from(document.getElementById('modal-overlay').querySelectorAll('input,select,textarea,button')).map(el=>({el,disabled:el.disabled}));
@@ -624,8 +624,9 @@ async function saveLead() {
   const button=document.getElementById('save-lead-btn'),label=button.textContent;button.textContent='Salvando...';
   try {
     const id=editingId||leadsRef.push().key,activityId=activityRef.push().key,updates={},ts=data.updatedAt;
+    // Responsável não é editável neste formulário; não o reenvie em atualizações.
     if(editingId){for(const [key,value] of Object.entries(data))updates[`leads/${id}/${key}`]=value;}
-    else{data.createdAt=ts;updates[`leads/${id}`]=data;}
+    else{data.owner=who;data.createdAt=ts;updates[`leads/${id}`]=data;}
     const action=editingId?(oldStatus!==newStatus?`atualizou <strong>${escapeHTML(nome)}</strong> para ${escapeHTML(newStatus)}`:`editou <strong>${escapeHTML(nome)}</strong>`):`adicionou <strong>${escapeHTML(nome)}</strong> como ${escapeHTML(newStatus)}`;
     updates[`activity/${activityId}`]={who,action,ts};
     await db.ref().update(updates);
