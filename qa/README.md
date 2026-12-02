@@ -63,3 +63,6 @@ Total vigente: 36 Selenium, com os 33 anteriores intactos. Três novos cenários
 
 ## Responsável preservado ao editar
 QA-CRM-006: total vigente 39 Selenium (36 anteriores + três). Edição não envia owner; criação mantém atribuição automática ao autor. Cobertura: responsável/fila/agenda preservados e cadastro; ausência/vazio/texto literal; rejeição da atividade e retry com mudança de responsável durante espera no adaptador. Helper de caminhos e contagem de lote ajustados para onze campos editados mais uma atividade, com proibição explícita de owner. Demais asserções mantidas. Fixture mista, servidor, contrato Firebase em memória e dependências inalterados; evento isolado não é integração/concorrência Firebase real. Critérios/limites em CONTINUITY.md e evidência final no PR #2/Actions.
+
+## Fila de leads em fechamento
+QA-CRM-007: 41 Selenium no total, com 39 anteriores e dois novos. Verificam status selecionável, distinção de Fechado e mudança de etapa pelo editor; interseção com responsável/agenda/segmento/busca/ordenação, estado vazio e seleção preservada ao voltar do funil. Comparam leads/atividade/gravações para consulta sem escrita. Interface real e Firebase em memória, fixture/dependências/suporte inalterados; não é integração Firebase real. Critérios em CONTINUITY.md; evidência final no Actions/PR #2.

@@ -751,3 +751,43 @@ scenario('falha e retry da edicao nao sobrescrevem responsavel atualizado durant
  assert.deepEqual(Object.keys(batches.at(-1)).filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa2').sort());
  assert.equal(Object.keys(saved.activity).length,1);assert.equal(Object.values(saved.activity)[0].who,'Pessoa QA');
 });
+
+scenario('filtro oferece em fechamento e acompanha transicao sem confundir fechado',async p=>{
+ await login(p);
+ const statuses=await p.driver.executeScript('return [...document.getElementById("filter-status").options].map(o=>o.value)');
+ assert.deepEqual(statuses,['','Prospect','Primeiro contato','Em contato','Catálogo enviado','Em fechamento','Fechado','Perdido']);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.select('#f-status','Em fechamento');await saveEditorAndWait(p);
+ const before=await crmState(p),writes=await crmWrites(p);
+ assert.equal(before.leads.qa1.status,'Em fechamento');assert.equal(before.leads.qa2.status,'Fechado');
+ await p.select('#filter-status','Em fechamento');assert.deepEqual(await listedIds(p),['qa1']);
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.select('#filter-status','Perdido');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
+ await p.select('#filter-status','');assert.deepEqual(await listedIds(p),['qa1','qa2']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.select('#f-status','Fechado');await saveEditorAndWait(p);
+ const saved=await crmState(p),savedWrites=await crmWrites(p);assert.equal(saved.leads.qa1.status,'Fechado');
+ await p.select('#filter-status','Em fechamento');assert.deepEqual(await listedIds(p),[]);
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),['qa1','qa2']);
+ assert.deepEqual(await crmState(p),saved);assert.deepEqual(await crmWrites(p),savedWrites);
+});
+scenario('em fechamento combina fila responsavel segmento e busca sem alterar dados',async p=>{
+ await ownerFixture(p);
+ for(const id of ['qa1','qa3']){
+  await p.click('button[onclick="openModal(\''+id+'\')"]');await p.select('#f-status','Em fechamento');await saveEditorAndWait(p);
+ }
+ const before=await crmState(p),writes=await crmWrites(p);
+ await p.select('#filter-status','Em fechamento');await p.select('#filter-owner','owner:Ana Equipe QA');
+ await p.select('#filter-seg','Artesanato/Ateliê');await p.select('#filter-agenda','pendente');await p.select('#order-leads','proximo');
+ assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ await p.fill('#search','Carla');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.select('#filter-agenda','futuro');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
+ await p.select('#filter-agenda','pendente');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.select('#filter-owner','owner:Bruno Equipe QA');assert.deepEqual(await listedIds(p),[]);
+ await p.select('#filter-owner','owner:Ana Equipe QA');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.element('#kanban');
+ await p.waitText('#kanban','Em fechamento');
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-status')).getAttribute('value'),'Em fechamento');
+ assert.deepEqual(await listedIds(p),['qa3']);assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+});

@@ -32,3 +32,5 @@ JavaScript · HTML · CSS · Firebase Authentication · Firebase Realtime Databa
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
 
 Editar um lead mantém seu responsável atual, inclusive quando está sem responsável. A atribuição automática ao usuário conectado ocorre somente no cadastro; o histórico registra quem realizou cada edição. O formulário atual não oferece reatribuição de responsável.
+
+O filtro de status inclui **Em fechamento**, como o editor, o funil e os indicadores. Permite acompanhar essa etapa com os filtros de responsável, próximo contato, segmento e busca, sem confundi-la com Fechado.
