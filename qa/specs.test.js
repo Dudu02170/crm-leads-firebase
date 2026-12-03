@@ -791,3 +791,59 @@ scenario('em fechamento combina fila responsavel segmento e busca sem alterar da
  assert.deepEqual(await listedIds(p),['qa3']);assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
 });
+
+for(const [label,value] of [['ausente',null],['vazia','']])scenario('editar lead com data '+label+' nao registra contato implicitamente',async p=>{
+ await ownerFixture(p);
+ // Estado legado fictício no adaptador existente, sem cliente ou banco externo.
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/data':arguments[0],'leads/qa1/wa':'5551999990000','leads/qa1/cidade':'Cidade QA',
+  'leads/qa1/interesse':'Resina QA','leads/qa1/notas':'Nota QA','leads/qa1/createdAt':10,
+  'leads/qa1/qaMetadata':{origem:'legado ficticio'}
+ }).then(()=>done(),e=>done(String(e)));`,value);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ const row=()=>p.driver.executeScript('const row=document.querySelector("[data-contact-id=qa1]").closest("tr");return {last:row.querySelector(".last-contact").textContent,idle:row.querySelector(".days-idle").textContent}');
+ assert.deepEqual(await row(),{last:'—',idle:'—'});
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),'');
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.element('#kanban');
+ await p.click('.kcard[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-data')).getAttribute('value'),'');
+ await p.fill('#f-cidade','Cidade Editada QA');
+ if(value===''){
+  await p.driver.executeScript('window.__qaFailNextActivityWrite=true');await p.click('#save-lead-btn');await p.alert(/Não foi possível salvar o lead/);
+  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+  assert.equal(await (await p.element('#f-data')).getAttribute('value'),'');assert.equal(await (await p.element('#f-cidade')).getAttribute('value'),'Cidade Editada QA');
+ }
+ await saveEditorAndWait(p);const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa1,{...before.leads.qa1,cidade:'Cidade Editada QA',data:'',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(saved.leads[id],lead);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);
+ assert.match(Object.values(saved.activity).at(-1).action,/editou.*Ana QA/);
+ assert.equal((await atomicBatches(p)).at(-1)['leads/qa1/data'],'');
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.deepEqual(await row(),{last:'—',idle:'—'});
+ assert.equal(await (await p.element('[data-contact-id="qa1"]')).isEnabled(),true);
+ assert.equal((await p.driver.findElements({css:'[data-complete-schedule-id="qa1"]'})).length,0);
+ await p.click('button[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-data')).getAttribute('value'),'');
+ await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),saved);
+});
+scenario('limpar ultimo contato permanece vazio ate registro explicito de contato hoje',async p=>{
+ await ownerFixture(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-01-01');
+ await p.driver.executeScript('document.getElementById("f-data").value=""');await saveEditorAndWait(p);
+ const cleared=await crmState(p);assert.equal(cleared.leads.qa1.data,'');
+ await p.click('button[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-data')).getAttribute('value'),'');
+ await p.fill('#f-notas','Revisao sem contato QA');await saveEditorAndWait(p);
+ const edited=await crmState(p);assert.deepEqual(edited.leads.qa1,{...cleared.leads.qa1,notas:'Revisao sem contato QA',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ await p.click('[data-contact-id="qa1"]');await p.alert(/Registrar que o contato/);
+ await p.driver.wait(async()=>(await crmState(p)).leads.qa1.data==='2026-11-30',5000);
+ const contacted=await crmState(p);assert.deepEqual(contacted.leads.qa1,{...edited.leads.qa1,data:'2026-11-30',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ for(const [id,lead]of Object.entries(edited.leads))if(id!=='qa1')assert.deepEqual(contacted.leads[id],lead);
+ assert.equal(Object.keys(contacted.activity).length,Object.keys(edited.activity).length+1);
+ assert.equal(await (await p.element('[data-contact-id="qa1"]')).isEnabled(),false);
+ await p.element('[data-complete-schedule-id="qa1"]');
+ await p.click('button[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-11-30');
+ await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),contacted);
+});

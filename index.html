@@ -585,7 +585,7 @@ function openModal(id=null) {
   segment.value=l.seg||'Artesanato/Ateliê';
   document.getElementById('f-status').value=l.status||'Prospect';
   document.getElementById('f-interesse').value=l.interesse||'';
-  document.getElementById('f-data').value=l.data||todayLocalISO();
+  document.getElementById('f-data').value=id?(l.data||''):todayLocalISO();
   document.getElementById('f-proximo').value=validContactDate(l.proximoContato)?l.proximoContato:'';
   document.getElementById('f-notas').value=l.notas||'';
   document.getElementById('modal-overlay').classList.add('open');
