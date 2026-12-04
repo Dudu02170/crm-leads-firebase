@@ -7,8 +7,11 @@ CRM web para uma equipe comercial organizar a prospecção de clientes pelo Inst
 ## Funcionalidades
 
 - **Leads** em tabela com busca e filtros por status e por segmento, mostrando responsável, interesse, data do último contato e **dias parado** (com alerta de cor quando o lead esfria).
+- **Próximo contato:** data opcional por lead, exibida na tabela e no funil como Hoje, Atrasado ou Agendado. Filtros de hoje/atrasados, futuros e sem agendamento combinam com status, segmento e busca. Limpar a data remove o agendamento. A ordenação opcional por próximo contato coloca as datas mais antigas primeiro e os leads sem agenda ao final; a ordenação recente continua como padrão.
+- **Responsável:** filtro na tabela por nome cadastrado ou Sem responsável, combinado com busca, status, segmento, agenda e ordenação. Consulta não grava; opções acompanham os leads recebidos. O filtro vale para a tabela, enquanto o funil mantém a visão completa.
 - **Funil Kanban:** Prospect → Primeiro contato → Em contato → Catálogo enviado → Em fechamento → Fechado / Perdido.
 - **Atalhos de contato:** links diretos para o WhatsApp (`wa.me`) e para o perfil do Instagram do lead.
+- **Contato feito hoje:** ação com confirmação na tabela para registrar um contato já realizado, mantendo o próximo agendamento, responsável, status e notas. Não envia mensagem ao cliente.
 - **Atividade da equipe:** registro em tempo real de quem criou, editou ou moveu cada lead.
 - **Estratégia:** roteiro de captação no Instagram em 5 etapas (encontrar, engajar, abordar, cadência de follow-up e segmentos-alvo), para padronizar o trabalho do time.
 - **Login e cadastro** de usuários com Firebase Authentication.
@@ -27,3 +30,9 @@ JavaScript · HTML · CSS · Firebase Authentication · Firebase Realtime Databa
 ## Autor
 
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
+
+Editar um lead mantém seu responsável atual, inclusive quando está sem responsável. A atribuição automática ao usuário conectado ocorre somente no cadastro; o histórico registra quem realizou cada edição. O formulário atual não oferece reatribuição de responsável.
+
+O filtro de status inclui **Em fechamento**, como o editor, o funil e os indicadores. Permite acompanhar essa etapa com os filtros de responsável, próximo contato, segmento e busca, sem confundi-la com Fechado.
+
+Editar um lead sem data de último contato mantém o campo vazio; revisar cidade, notas ou agenda não registra um contato implicitamente. Limpar a data e salvar também permanece vazio ao reabrir. Para registrar um contato realizado, informe a data ou use **Contato feito hoje**. Novos leads mantêm o preenchimento inicial com hoje local.
