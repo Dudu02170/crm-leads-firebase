@@ -847,3 +847,48 @@ scenario('limpar ultimo contato permanece vazio ate registro explicito de contat
  await p.click('button[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-data')).getAttribute('value'),'2026-11-30');
  await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),contacted);
 });
+
+for(const origin of ['tabela','funil'])scenario('salvar editor pela '+origin+' apos exclusao recebida nao recria lead e permite continuar',async p=>{
+ await ownerFixture(p);
+ if(origin==='funil'){
+  await p.click('button[onclick="switchTab(\'kanban\')"]');await p.element('#kanban');
+  await p.click('.kcard[onclick="openModal(\'qa1\')"]');
+ }else await p.click('button[onclick="openModal(\'qa1\')"]');
+ await p.fill('#f-nome','Ana Rascunho QA');await p.fill('#f-cidade','Cidade Rascunho QA');await p.fill('#f-notas','Notas nao salvas QA');
+ const draft=()=>p.driver.executeScript('return [...document.querySelectorAll("#modal-overlay input,#modal-overlay select,#modal-overlay textarea")].map(e=>({id:e.id,value:e.value}))');
+ const expectedDraft=await draft();
+ // Snapshot fictício recebido antes de Salvar, não exclusão concorrente no Firebase real.
+ const removed=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa1':null}).then(()=>done('ok'),e=>done(String(e)));`);
+ assert.equal(removed,'ok');
+ await p.driver.wait(()=>p.driver.executeScript('return arguments[0]==="tabela"?!document.querySelector("[data-contact-id=qa1]"):![...document.querySelectorAll(".kcard")].some(e=>e.getAttribute("onclick")===arguments[1])',origin,"openModal('qa1')"),10000);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.equal(Object.hasOwn(before.leads,'qa1'),false);
+ for(let attempt=0;attempt<2;attempt++){
+  await p.click('#save-lead-btn');await p.alert(/lead foi removido.*rascunho foi mantido/s);
+  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+  assert.deepEqual(await draft(),expectedDraft);
+  assert.equal(await p.driver.executeScript('return document.getElementById("modal-overlay").classList.contains("open")'),true);
+  assert.equal(await (await p.element('#save-lead-btn')).isEnabled(),true);
+ }
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ await p.click('button[onclick="switchTab(\'leads\')"]');assert.equal((await listedIds(p)).includes('qa1'),false);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ if(origin==='tabela'){
+  await p.click('button[onclick="openModal(\'qa2\')"]');await p.fill('#f-cidade','Outra Cidade QA');await saveEditorAndWait(p);
+  const saved=await crmState(p);
+  assert.equal(Object.hasOwn(saved.leads,'qa1'),false);
+  assert.deepEqual(saved.leads.qa2,{...before.leads.qa2,cidade:'Outra Cidade QA',ig:before.leads.qa2.ig||'',wa:'',interesse:'',notas:'',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+  for(const [id,lead]of Object.entries(before.leads))if(id!=='qa2')assert.deepEqual(saved.leads[id],lead);
+  assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);
+ }else{
+  await p.click('button[onclick="openModal()"]');await p.fill('#f-nome','Novo Explicito QA');await p.fill('#f-ig','@novo.explicito.qa');await saveEditorAndWait(p);
+  const saved=await crmState(p),ids=Object.keys(saved.leads).filter(id=>!Object.hasOwn(before.leads,id));assert.equal(ids.length,1);
+  const created=saved.leads[ids[0]];assert.equal(created.nome,'Novo Explicito QA');assert.equal(created.owner,'Pessoa QA');
+  assert.equal(created.createdAt,Date.parse('2026-11-30T15:00:00Z'));assert.equal(created.updatedAt,created.createdAt);
+  assert.equal(created.cidade,'');assert.equal(created.notas,'');assert.equal(created.data,'2026-11-30');assert.equal(created.proximoContato,'');
+  for(const [id,lead]of Object.entries(before.leads))assert.deepEqual(saved.leads[id],lead);
+  assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);assert.match(Object.values(saved.activity).at(-1).action,/adicionou.*Novo Explicito QA/);
+ }
+ const final=await crmState(p);for(const [id,activity]of Object.entries(before.activity))assert.deepEqual(final.activity[id],activity);
+ assert.equal((await atomicBatches(p)).length,batches.length+1);
+});

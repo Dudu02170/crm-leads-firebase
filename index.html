@@ -594,6 +594,10 @@ function closeModal(force=false){if(savingLead&&!force)return;document.getElemen
 
 async function saveLead() {
   if(savingLead)return;
+  if(editingId&&!leads[editingId]){
+    alert('Este lead foi removido e não está mais disponível. O rascunho foi mantido; cancele a edição para voltar à lista.');
+    return;
+  }
   const nome=document.getElementById('f-nome').value.trim()||'Sem nome';
   const ig=document.getElementById('f-ig').value.trim();
   const proximoContato=document.getElementById('f-proximo').value;
