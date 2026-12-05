@@ -232,8 +232,10 @@
           <option value="updated">Atualizados recentemente</option>
           <option value="proximo">Próximo contato (mais antigo primeiro)</option>
         </select>
+        <button class="btn" id="clear-lead-filters" type="button" onclick="clearLeadFilters()" disabled>Limpar filtros</button>
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
       </div>
+      <p id="queue-summary" role="status" aria-live="polite" style="font-size:13px;color:var(--text2);margin:0 0 12px"></p>
       <div class="table-wrap">
         <table>
           <thead><tr>
@@ -510,10 +512,33 @@ function compareNextContact(a,b) {
   return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
 }
 
+const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda'];
+function clearLeadFilters() {
+  LEAD_FILTER_IDS.forEach(id=>document.getElementById(id).value='');
+  renderTable();
+  document.getElementById('search').focus();
+}
+function renderQueueSummary(filtered) {
+  const counts={late:0,today:0,future:0,none:0},today=todayLocalISO();
+  for(const lead of filtered){
+    if(!validContactDate(lead.proximoContato))counts.none++;
+    else if(lead.proximoContato<today)counts.late++;
+    else if(lead.proximoContato===today)counts.today++;
+    else counts.future++;
+  }
+  const plural=(n,one,many)=>n+' '+(n===1?one:many);
+  document.getElementById('queue-summary').textContent=
+    filtered.length+' de '+Object.keys(leads).length+' leads nesta consulta · '+
+    plural(counts.late,'atrasado','atrasados')+' · '+counts.today+' para hoje · '+
+    plural(counts.future,'futuro','futuros')+' · '+counts.none+' sem agendamento';
+  document.getElementById('clear-lead-filters').disabled=!LEAD_FILTER_IDS.some(id=>document.getElementById(id).value!=='');
+}
+
 function renderTable() {
   const order=document.getElementById('order-leads').value;
   const fl=getFiltered().sort(order==='proximo'?compareNextContact:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tb=document.getElementById('tbody');if(!tb)return;
+  renderQueueSummary(fl);
   if(!fl.length){tb.innerHTML=`<tr><td colspan="9"><div class="empty">Nenhum lead encontrado.</div></td></tr>`;return;}
   tb.innerHTML=fl.map(l=>{
     const av=avatarColor(l.nome);const bkey=STATUS_KEY[l.status]||'Prospect';

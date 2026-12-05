@@ -1,4 +1,5 @@
 import { scenario, assert, By, until } from './support.js';
+import { Key } from 'selenium-webdriver';
 async function login(p,path='/'){
  await p.open(path);await p.fill('#login-email','qa@example.test');await p.fill('#login-pass','SenhaQA123!');
  await p.click('#auth-login button');await p.waitText('#user-chip','Pessoa QA');await p.waitText('#tbody','Ana QA');
@@ -891,4 +892,66 @@ for(const origin of ['tabela','funil'])scenario('salvar editor pela '+origin+' a
  }
  const final=await crmState(p);for(const [id,activity]of Object.entries(before.activity))assert.deepEqual(final.activity[id],activity);
  assert.equal((await atomicBatches(p)).length,batches.length+1);
+});
+
+const queueText=p=>p.text('#queue-summary');
+scenario('resumo da fila combina filtros e limpar pelo teclado preserva ordem dados e foco',async p=>{
+ await ownerFixture(p);const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.equal(await queueText(p),'7 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 1 futuro · 4 sem agendamento');
+ assert.equal(await (await p.element('#clear-lead-filters')).isEnabled(),false);
+ assert.equal(await (await p.element('#queue-summary')).getAttribute('role'),'status');
+ await p.select('#filter-owner','owner:Ana Equipe QA');await p.select('#filter-agenda','pendente');
+ await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');await p.select('#order-leads','proximo');
+ assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ assert.equal(await queueText(p),'2 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await p.fill('#search','Carla');assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
+ const clear=await p.element('#clear-lead-filters');await clear.sendKeys(Key.ENTER);
+ assert.deepEqual(await listedIds(p),['qa1','qa3','qa2','qa4','qa5','qa6','qa7']);
+ assert.equal(await queueText(p),'7 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 1 futuro · 4 sem agendamento');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
+ for(const selector of ['#search','#filter-owner','#filter-agenda','#filter-status','#filter-seg'])assert.equal(await (await p.element(selector)).getAttribute('value'),'');
+ assert.equal(await (await p.element('#clear-lead-filters')).isEnabled(),false);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('resumo conta agenda ausente ou invalida como sem agenda e informa consulta vazia sem gravar',async p=>{
+ await ownerFixture(p);
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/proximoContato':'2026-02-30','leads/qa3/proximoContato':null,'leads/qa2/proximoContato':'data invalida QA'
+ }).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.equal(await queueText(p),'7 de 7 leads nesta consulta · 0 atrasados · 0 para hoje · 0 futuros · 7 sem agendamento');
+ await p.select('#filter-agenda','sem');assert.equal((await listedIds(p)).length,7);
+ await p.select('#filter-agenda','futuro');assert.deepEqual(await listedIds(p),[]);
+ assert.equal(await queueText(p),'0 de 7 leads nesta consulta · 0 atrasados · 0 para hoje · 0 futuros · 0 sem agendamento');
+ await p.waitText('#tbody','Nenhum lead encontrado.');assert.equal(await (await p.element('#clear-lead-filters')).isEnabled(),true);
+ await p.click('#clear-lead-filters');await p.fill('#search','sem correspondencia QA');
+ assert.deepEqual(await listedIds(p),[]);await p.click('#clear-lead-filters');
+ assert.equal((await listedIds(p)).length,7);assert.equal(await (await p.element('#clear-lead-filters')).isEnabled(),false);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('resumo acompanha snapshots recebidos no funil e reagendamento pelo editor sem perder consulta',async p=>{
+ await ownerFixture(p);await p.select('#filter-owner','owner:Ana Equipe QA');await p.select('#order-leads','proximo');
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.element('#kanban');
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/proximoContato':'2026-12-01','leads/qa2':null,
+  'leads/qa8':{nome:'Iris QA',seg:'Artesanato/Ateliê',status:'Fechado',owner:'Ana Equipe QA',data:'2026-01-01',proximoContato:'2026-11-30',updatedAt:8}
+ }).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(result,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.deepEqual(await listedIds(p),['qa3','qa8','qa1']);
+ assert.equal(await queueText(p),'3 de 7 leads nesta consulta · 0 atrasados · 2 para hoje · 1 futuro · 0 sem agendamento');
+ assert.equal(await (await p.element('#filter-owner')).getAttribute('value'),'owner:Ana Equipe QA');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.click('button[onclick="openModal(\'qa3\')"]');
+ await p.driver.executeScript('document.getElementById("f-proximo").value="2026-11-28"');await saveEditorAndWait(p);
+ assert.deepEqual(await listedIds(p),['qa3','qa8','qa1']);
+ assert.equal(await queueText(p),'3 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 1 futuro · 0 sem agendamento');
+ const saved=await crmState(p);assert.equal(saved.leads.qa3.proximoContato,'2026-11-28');
+ assert.equal(saved.leads.qa3.owner,before.leads.qa3.owner);assert.equal(saved.leads.qa3.data,before.leads.qa3.data);
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa3')assert.deepEqual(saved.leads[id],lead);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);
+ assert.equal((await atomicBatches(p)).length,batches.length+1);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
 });

@@ -69,3 +69,6 @@ QA-CRM-007: 41 Selenium no total, com 39 anteriores e dois novos. Verificam stat
 
 ## Editor após remoção recebida
 QA-CRM-009: Salvar recusa editar um lead que já não existe no snapshot local, informa a remoção e conserva o rascunho até cancelar. Não transforma edição em cadastro. Dois novos cenários (46 Selenium no total, 44 anteriores intactos) cobrem tabela/funil, repetição sem escrita, preservação de todos os campos/demais leads e continuidade por outro editor ou cadastro explícito. Adaptador, suporte e dependências inalterados; exclusão é evento fictício em memória antes do envio, não concorrência Firebase real. A proteção não cobre remoção depois de iniciar a gravação. Critérios e pendência de Firebase Emulator em CONTINUITY.md; evidência final no PR #2/Actions.
+
+## Resumo da fila consultada
+49 Selenium previstos (46 anteriores + três novos): contagens por agenda na interseção dos filtros, limpeza pelo teclado preservando ordenação/foco e zero escrita; datas ausentes/inválidas e consulta vazia; snapshot no funil e reagendamento explícito. Usa o Chrome e o Firebase em memória existentes, sem alterar fixtures gerais, suporte, dependências ou asserções anteriores. Critérios/limites em CONTINUITY.md; resultado e logs finais no Actions/PR #2. Não é integração Firebase real.
