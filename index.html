@@ -608,7 +608,12 @@ function openModal(id=null) {
   const segment=document.getElementById('f-seg');
   if(l.seg&&!Array.from(segment.options).some(option=>option.value===l.seg))segment.add(new Option(l.seg,l.seg));
   segment.value=l.seg||'Artesanato/Ateliê';
-  document.getElementById('f-status').value=l.status||'Prospect';
+  const statusSelect=document.getElementById('f-status');
+  statusSelect.querySelectorAll('[data-legacy-status]').forEach(option=>option.remove());
+  if(typeof l.status==='string'&&l.status&&!Array.from(statusSelect.options).some(option=>option.value===l.status)){
+    const option=new Option(l.status,l.status);option.dataset.legacyStatus='true';statusSelect.add(option);
+  }
+  statusSelect.value=l.status||'Prospect';
   document.getElementById('f-interesse').value=l.interesse||'';
   document.getElementById('f-data').value=id?(l.data||''):todayLocalISO();
   document.getElementById('f-proximo').value=validContactDate(l.proximoContato)?l.proximoContato:'';

@@ -955,3 +955,65 @@ scenario('resumo acompanha snapshots recebidos no funil e reagendamento pelo edi
  assert.equal((await atomicBatches(p)).length,batches.length+1);
  assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
 });
+
+scenario('editar campos de lead com status legado preserva valor e falha conserva rascunho para retry',async p=>{
+ await ownerFixture(p);
+ const legacy='Aguardando retorno QA';
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/status':arguments[0],'leads/qa1/wa':'5551999990000','leads/qa1/cidade':'Cidade original QA',
+  'leads/qa1/interesse':'Resina QA','leads/qa1/notas':'Nota original QA','leads/qa1/createdAt':10,
+  'leads/qa1/qaMetadata':{origem:'legado ficticio'}
+ }).then(()=>done('ok'),e=>done(String(e)));`,legacy);assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-status')).getAttribute('value'),legacy);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#f-status [data-legacy-status]").length'),1);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ await p.fill('#f-cidade','Cidade revista QA');await p.fill('#f-notas','Revisão sem mudar etapa QA');
+ await p.driver.executeScript('window.__qaFailNextActivityWrite=true');await p.click('#save-lead-btn');await p.alert(/Não foi possível salvar o lead/);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ assert.equal(await (await p.element('#f-status')).getAttribute('value'),legacy);
+ assert.equal(await (await p.element('#f-cidade')).getAttribute('value'),'Cidade revista QA');
+ assert.equal(await (await p.element('#f-notas')).getAttribute('value'),'Revisão sem mudar etapa QA');
+ await saveEditorAndWait(p);
+ const saved=await crmState(p);assert.deepEqual(saved.leads.qa1,{...before.leads.qa1,cidade:'Cidade revista QA',notas:'Revisão sem mudar etapa QA',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(saved.leads[id],lead);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);
+ assert.match(Object.values(saved.activity).at(-1).action,/editou.*Ana QA/);
+ const batch=(await atomicBatches(p)).at(-1);assert.equal(batch['leads/qa1/status'],legacy);
+ assert.deepEqual(Object.keys(batch).filter(key=>key.startsWith('leads/')),leadEditPaths('qa1'));
+ await p.click('button[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-status')).getAttribute('value'),legacy);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),saved);
+});
+scenario('status legado e texto literal fica restrito ao lead aberto e mudanca explicita usa etapa conhecida',async p=>{
+ await ownerFixture(p);
+ const literal='<span id="qa-legacy-status">Etapa & "QA"</span>',other='Outro status legado QA';
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/status':arguments[0],'leads/qa2/status':arguments[1]
+ }).then(()=>done('ok'),e=>done(String(e)));`,literal,other);assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-status')).getAttribute('value'),literal);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#f-status [data-legacy-status]")].map(o=>({value:o.value,text:o.textContent}))'),[{value:literal,text:literal}]);
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-legacy-status")'),null);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');await p.click('button[onclick="openModal(\'qa2\')"]');
+ assert.equal(await (await p.element('#f-status')).getAttribute('value'),other);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#f-status [data-legacy-status]")].map(o=>o.value)'),[other]);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ await p.select('#f-status','Em contato');await saveEditorAndWait(p);
+ const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa2,{...before.leads.qa2,status:'Em contato',wa:'',cidade:'',interesse:'',notas:'',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ assert.deepEqual(saved.leads.qa1,before.leads.qa1);
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa2')assert.deepEqual(saved.leads[id],lead);
+ assert.match(Object.values(saved.activity).at(-1).action,/atualizou.*Bruno QA.*Em contato/);
+ await p.click('button[onclick="openModal()"]');
+ assert.equal(await (await p.element('#f-status')).getAttribute('value'),'Prospect');
+ assert.deepEqual(await p.driver.executeScript('return [...document.getElementById("f-status").options].map(o=>o.value)'),['Prospect','Primeiro contato','Em contato','Catálogo enviado','Em fechamento','Fechado','Perdido']);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),saved);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-status')).getAttribute('value'),literal);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#f-status [data-legacy-status]").length'),1);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),saved);
+});
