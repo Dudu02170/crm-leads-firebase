@@ -983,7 +983,7 @@ scenario('editar campos de lead com status legado preserva valor e falha conserv
  assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);
  assert.match(Object.values(saved.activity).at(-1).action,/editou.*Ana QA/);
  const batch=(await atomicBatches(p)).at(-1);assert.equal(batch['leads/qa1/status'],legacy);
- assert.deepEqual(Object.keys(batch).filter(key=>key.startsWith('leads/')),leadEditPaths('qa1'));
+ assert.deepEqual(Object.keys(batch).filter(key=>key.startsWith('leads/')).sort(),leadEditPaths('qa1').sort());
  await p.click('button[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-status')).getAttribute('value'),legacy);
  await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),saved);
 });
