@@ -1017,3 +1017,56 @@ scenario('status legado e texto literal fica restrito ao lead aberto e mudanca e
  assert.equal(await p.driver.executeScript('return document.querySelectorAll("#f-status [data-legacy-status]").length'),1);
  await p.click('#modal-overlay button[onclick="closeModal()"]');assert.deepEqual(await crmState(p),saved);
 });
+
+scenario('busca ignora acentos caixa e espacos nas pontas combinando a fila existente sem gravar',async p=>{
+ await ownerFixture(p);
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/nome':'João Ávila QA','leads/qa1/ig':'@joao.avila.qa','leads/qa3/nome':'Joana QA'
+ }).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#filter-owner','owner:Ana Equipe QA');await p.select('#filter-agenda','pendente');
+ await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');await p.select('#order-leads','proximo');
+ for(const query of ['  ATELIE  ','atelie\u0302','  JOÃ  ']){
+  await p.fill('#search',query);assert.deepEqual(await listedIds(p),['qa1','qa3']);
+  assert.equal(await queueText(p),'2 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 0 futuros · 0 sem agendamento');
+ }
+ for(const query of ['  JOAO AVILA  ','joa\u0303o a\u0301vila','  @JOAO.AVILA.QA  ']){
+  await p.fill('#search',query);assert.deepEqual(await listedIds(p),['qa1']);
+  assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 1 atrasado · 0 para hoje · 0 futuros · 0 sem agendamento');
+ }
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),[]);
+ await p.waitText('#tbody','Nenhum lead encontrado.');await p.select('#filter-status','Prospect');
+ assert.deepEqual(await listedIds(p),['qa1']);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-nome')).getAttribute('value'),'João Ávila QA');
+ assert.equal(await (await p.element('#f-ig')).getAttribute('value'),'@joao.avila.qa');
+ assert.equal(await (await p.element('#f-seg')).getAttribute('value'),'Artesanato/Ateliê');
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('busca em branco restaura consulta e texto literal permanece seguro em snapshots e retorno do funil',async p=>{
+ await ownerFixture(p);
+ const literal='<span id="qa-search-name">Árvore & "QA"</span>';
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/nome':arguments[0]
+ }).then(()=>done('ok'),e=>done(String(e)));`,literal);assert.equal(prepared,'ok');
+ await p.select('#order-leads','proximo');await p.fill('#search','  ARVORE & "qa"  ');
+ assert.deepEqual(await listedIds(p),['qa1']);await p.waitText('#tbody',literal);
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-search-name")'),null);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.fill('#search','   ');assert.deepEqual(await listedIds(p),['qa1','qa3','qa2','qa4','qa5','qa6','qa7']);
+ await p.fill('#search','arvore & qa');assert.deepEqual(await listedIds(p),[]);
+ await p.fill('#search','  ÁRVORE  ');assert.deepEqual(await listedIds(p),['qa1']);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#search')).getAttribute('value'),'  ÁRVORE  ');
+ assert.deepEqual(await listedIds(p),['qa1']);assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ const changed=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa1/nome':'Nome atualizado QA'}).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(changed,'ok');
+ const received=await crmState(p),receivedWrites=await crmWrites(p),receivedBatches=await atomicBatches(p);
+ await p.click('button[onclick="switchTab(\'leads\')"]');assert.deepEqual(await listedIds(p),[]);
+ assert.equal(await queueText(p),'0 de 7 leads nesta consulta · 0 atrasados · 0 para hoje · 0 futuros · 0 sem agendamento');
+ await p.click('#clear-lead-filters');assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.deepEqual(await listedIds(p),['qa1','qa3','qa2','qa4','qa5','qa6','qa7']);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
+ assert.deepEqual(await crmState(p),received);assert.deepEqual(await crmWrites(p),receivedWrites);assert.deepEqual(await atomicBatches(p),receivedBatches);
+});

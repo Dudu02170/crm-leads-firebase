@@ -39,3 +39,5 @@ O filtro de status inclui **Em fechamento**, como o editor, o funil e os indicad
 Editar um lead sem data de último contato mantém o campo vazio; revisar cidade, notas ou agenda não registra um contato implicitamente. Limpar a data e salvar também permanece vazio ao reabrir. Para registrar um contato realizado, informe a data ou use **Contato feito hoje**. Novos leads mantêm o preenchimento inicial com hoje local.
 
 Ao editar um lead com status textual antigo fora das opções atuais, o editor mantém esse valor. Alterar cidade, notas ou agenda não apaga a etapa; escolher um status conhecido a substitui explicitamente. A opção antiga vale somente para o lead aberto e não aparece no cadastro de um novo lead. O funil e os filtros continuam com as etapas fixas existentes.
+
+A busca por nome, @handle e segmento ignora acentos, maiúsculas e espaços nas pontas. Um termo só de espaços mostra a consulta completa dos demais filtros. Os textos originais são preservados; pontuação e espaços internos continuam significativos. Buscar não altera leads nem registra atividades.

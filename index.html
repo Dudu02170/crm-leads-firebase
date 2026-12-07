@@ -450,15 +450,19 @@ function startApp() {
   activityRef.limitToLast(30).on('value',snap=>{const items=[];snap.forEach(c=>items.unshift(c.val()));renderActivity(items);});
 }
 
+function normalizeLeadSearch(value) {
+  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+}
+
 function getFiltered() {
-  const q=(document.getElementById('search')||{}).value?.toLowerCase()||'';
+  const q=normalizeLeadSearch(document.getElementById('search').value);
   const fs=(document.getElementById('filter-status')||{}).value||'';
   const fg=(document.getElementById('filter-seg')||{}).value||'';
   const agenda=document.getElementById('filter-agenda').value;
   const owner=document.getElementById('filter-owner').value;
   const today=todayLocalISO();
   return Object.entries(leads).filter(([id,l])=>{
-    if(q&&!l.nome?.toLowerCase().includes(q)&&!l.ig?.toLowerCase().includes(q)&&!l.seg?.toLowerCase().includes(q))return false;
+    if(q&&![l.nome,l.ig,l.seg].some(value=>normalizeLeadSearch(value).includes(q)))return false;
     if(fs&&l.status!==fs)return false;
     if(fg&&l.seg!==fg)return false;
     const assigned=leadOwner(l);
