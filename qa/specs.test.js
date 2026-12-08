@@ -1077,7 +1077,7 @@ scenario('agenda separa hoje de atrasados combinando responsavel busca status se
  await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');
  await p.select('#filter-agenda','hoje');assert.deepEqual(await listedIds(p),['qa3']);
  assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
- await p.fill('#search','Ana');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
+ await p.fill('#search','@ana.qa');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
  await p.fill('#search','');await p.select('#filter-agenda','atrasado');assert.deepEqual(await listedIds(p),['qa1']);
  assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 1 atrasado · 0 para hoje · 0 futuros · 0 sem agendamento');
  await p.click('button[onclick="switchTab(\'kanban\')"]');await p.click('button[onclick="switchTab(\'leads\')"]');
