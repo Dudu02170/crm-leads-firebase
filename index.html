@@ -225,6 +225,8 @@
         <select id="filter-agenda" aria-label="Filtrar próximos contatos" onchange="renderTable()">
           <option value="">Todos os agendamentos</option>
           <option value="pendente">Hoje ou atrasados</option>
+          <option value="hoje">Somente hoje</option>
+          <option value="atrasado">Somente atrasados</option>
           <option value="futuro">Futuros</option>
           <option value="sem">Sem próximo contato</option>
         </select>
@@ -470,6 +472,8 @@ function getFiltered() {
     if(owner.startsWith('owner:')&&assigned!==owner.slice(6))return false;
     const scheduled=validContactDate(l.proximoContato);
     if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
+    if(agenda==='hoje'&&(!scheduled||l.proximoContato!==today))return false;
+    if(agenda==='atrasado'&&(!scheduled||l.proximoContato>=today))return false;
     if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
     if(agenda==='sem'&&scheduled)return false;
     return true;

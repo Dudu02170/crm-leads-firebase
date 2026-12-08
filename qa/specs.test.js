@@ -1070,3 +1070,35 @@ scenario('busca em branco restaura consulta e texto literal permanece seguro em 
  assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
  assert.deepEqual(await crmState(p),received);assert.deepEqual(await crmWrites(p),receivedWrites);assert.deepEqual(await atomicBatches(p),receivedBatches);
 });
+
+scenario('agenda separa hoje de atrasados combinando responsavel busca status segmento e resumo sem gravar',async p=>{
+ await ownerFixture(p);const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#order-leads','proximo');await p.select('#filter-owner','owner:Ana Equipe QA');
+ await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');
+ await p.select('#filter-agenda','hoje');assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await p.fill('#search','Ana');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
+ await p.fill('#search','');await p.select('#filter-agenda','atrasado');assert.deepEqual(await listedIds(p),['qa1']);
+ assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 1 atrasado · 0 para hoje · 0 futuros · 0 sem agendamento');
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-agenda')).getAttribute('value'),'atrasado');assert.deepEqual(await listedIds(p),['qa1']);
+ await p.select('#filter-agenda','pendente');assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ await p.click('#clear-lead-filters');assert.equal(await (await p.element('#filter-agenda')).getAttribute('value'),'');
+ assert.deepEqual(await listedIds(p),['qa1','qa3','qa2','qa4','qa5','qa6','qa7']);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('agenda exata exclui datas invalidas e acompanha reagendamento sem alterar contato ou responsavel',async p=>{
+ await ownerFixture(p);
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa4/proximoContato':'2026-02-30','leads/qa5/proximoContato':'invalida QA'}).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(result,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#filter-agenda','hoje');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.select('#filter-agenda','atrasado');assert.deepEqual(await listedIds(p),['qa1']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.driver.executeScript('document.getElementById("f-proximo").value="2026-11-30"');await saveEditorAndWait(p);
+ assert.deepEqual(await listedIds(p),[]);assert.equal(await (await p.element('#filter-agenda')).getAttribute('value'),'atrasado');
+ await p.select('#filter-agenda','hoje');assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ const saved=await crmState(p);assert.equal(saved.leads.qa1.proximoContato,'2026-11-30');assert.equal(saved.leads.qa1.data,before.leads.qa1.data);assert.equal(saved.leads.qa1.owner,before.leads.qa1.owner);
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(saved.leads[id],lead);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);assert.equal((await atomicBatches(p)).length,batches.length+1);
+});
