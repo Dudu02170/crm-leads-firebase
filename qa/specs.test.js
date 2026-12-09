@@ -1123,7 +1123,7 @@ scenario('status legado e ausente permanecem visiveis no funil e filtro literal 
  assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("[data-legacy-column] .kcard")].map(e=>e.getAttribute("onclick")).sort()'),
   ["openModal('qa1')","openModal('qa3')","openModal('qa4')","openModal('qa5')"]);
  await p.waitText('[data-legacy-column] .kol-header','Outros status');
- assert.equal(await p.driver.executeScript('return document.querySelector("[data-legacy-column] .kcard[onclick=\"openModal(\'qa1\')\"] .kcard-status").textContent'),'Status: '+literal);
+ assert.equal(await p.driver.executeScript('return [...document.querySelectorAll("[data-legacy-column] .kcard")].find(e=>e.getAttribute("onclick")===arguments[0]).querySelector(".kcard-status").textContent',"openModal('qa1')"),'Status: '+literal);
  assert.equal(await p.driver.executeScript('return [...document.querySelectorAll("[data-legacy-column] .kcard-status")].filter(e=>e.textContent==="Status: Sem status definido").length'),2);
  assert.equal(await p.driver.executeScript('return document.getElementById("qa-kanban-status")'),null);
  await p.click('.kcard[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-status')).getAttribute('value'),literal);
