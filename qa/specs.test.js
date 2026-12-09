@@ -1102,3 +1102,66 @@ scenario('agenda exata exclui datas invalidas e acompanha reagendamento sem alte
  for(const [id,lead]of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(saved.leads[id],lead);
  assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);assert.equal((await atomicBatches(p)).length,batches.length+1);
 });
+
+scenario('status legado e ausente permanecem visiveis no funil e filtro literal combina fila sem gravar',async p=>{
+ await ownerFixture(p);
+ const literal='<span id="qa-kanban-status">Aguardando & "QA"</span>',other='Retorno legado QA';
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/status':arguments[0],'leads/qa3/status':arguments[1],'leads/qa4/status':null,'leads/qa5/status':''
+ }).then(()=>done('ok'),e=>done(String(e)));`,literal,other);assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ const options=await p.driver.executeScript('return [...document.getElementById("filter-status").options].map(o=>({value:o.value,text:o.textContent,children:o.children.length}))');
+ assert.deepEqual(options.find(o=>o.value===literal),{value:literal,text:'Legado: '+literal,children:0});
+ assert.deepEqual(options.find(o=>o.value===other),{value:other,text:'Legado: '+other,children:0});
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-kanban-status")'),null);
+ await p.select('#filter-status',literal);await p.select('#filter-owner','owner:Ana Equipe QA');
+ await p.select('#filter-agenda','atrasado');await p.select('#filter-seg','Artesanato/Ateliê');await p.select('#order-leads','proximo');await p.fill('#search','@ana.qa');
+ assert.deepEqual(await listedIds(p),['qa1']);
+ assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 1 atrasado · 0 para hoje · 0 futuros · 0 sem agendamento');
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll(".kcard").length'),7,'nenhum lead fica oculto ou duplicado no funil global');
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("[data-legacy-column] .kcard")].map(e=>e.getAttribute("onclick")).sort()'),
+  ["openModal('qa1')","openModal('qa3')","openModal('qa4')","openModal('qa5')"]);
+ await p.waitText('[data-legacy-column] .kol-header','Outros status');
+ assert.equal(await p.driver.executeScript('return document.querySelector("[data-legacy-column] .kcard[onclick=\"openModal(\'qa1\')\"] .kcard-status").textContent'),'Status: '+literal);
+ assert.equal(await p.driver.executeScript('return [...document.querySelectorAll("[data-legacy-column] .kcard-status")].filter(e=>e.textContent==="Status: Sem status definido").length'),2);
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-kanban-status")'),null);
+ await p.click('.kcard[onclick="openModal(\'qa1\')"]');assert.equal(await (await p.element('#f-status')).getAttribute('value'),literal);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-status')).getAttribute('value'),literal);assert.deepEqual(await listedIds(p),['qa1']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('status legado selecionado acompanha edicao e desaparece sem perder outros filtros apos ultimo registro mudar',async p=>{
+ await ownerFixture(p);const legacy='Aguardando retorno QA';
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/status':arguments[0],'leads/qa3/status':arguments[0],
+  'leads/qa1/wa':'5551999990000','leads/qa1/cidade':'Cidade QA','leads/qa1/interesse':'Resina QA','leads/qa1/notas':'Nota QA',
+  'leads/qa1/createdAt':10,'leads/qa1/metadataQA':{origem:'legado ficticio'}
+ }).then(()=>done('ok'),e=>done(String(e)));`,legacy);assert.equal(prepared,'ok');
+ await p.select('#filter-status',legacy);await p.select('#filter-owner','owner:Ana Equipe QA');await p.select('#filter-agenda','pendente');
+ await p.select('#filter-seg','Artesanato/Ateliê');await p.select('#order-leads','proximo');
+ const before=await crmState(p),batches=await atomicBatches(p);assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ await p.click('.kcard[onclick="openModal(\'qa1\')"]');await p.select('#f-status','Em contato');await saveEditorAndWait(p);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("[data-legacy-column] .kcard").length'),1);
+ const saved=await crmState(p);assert.deepEqual(saved.leads.qa1,{...before.leads.qa1,status:'Em contato',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(saved.leads[id],lead);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(before.activity).length+1);
+ assert.equal((await atomicBatches(p)).length,batches.length+1);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-status')).getAttribute('value'),legacy);assert.deepEqual(await listedIds(p),['qa3']);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ const changed=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa3/status':'Prospect'}).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(changed,'ok');
+ const received=await crmState(p),receivedWrites=await crmWrites(p),receivedBatches=await atomicBatches(p);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("[data-legacy-column]").length'),0);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll(".kcard").length'),7);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-status')).getAttribute('value'),'');assert.deepEqual(await listedIds(p),['qa1','qa3']);
+ assert.equal(await (await p.element('#filter-owner')).getAttribute('value'),'owner:Ana Equipe QA');
+ assert.equal(await (await p.element('#filter-agenda')).getAttribute('value'),'pendente');
+ assert.equal(await (await p.element('#filter-seg')).getAttribute('value'),'Artesanato/Ateliê');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'proximo');
+ assert.equal(await p.driver.executeScript('return [...document.getElementById("filter-status").options].some(o=>o.value===arguments[0])',legacy),false);
+ assert.deepEqual(await crmState(p),received);assert.deepEqual(await crmWrites(p),receivedWrites);assert.deepEqual(await atomicBatches(p),receivedBatches);
+});

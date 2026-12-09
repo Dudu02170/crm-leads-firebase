@@ -41,3 +41,5 @@ Editar um lead sem data de último contato mantém o campo vazio; revisar cidade
 Ao editar um lead com status textual antigo fora das opções atuais, o editor mantém esse valor. Alterar cidade, notas ou agenda não apaga a etapa; escolher um status conhecido a substitui explicitamente. A opção antiga vale somente para o lead aberto e não aparece no cadastro de um novo lead. O funil e os filtros continuam com as etapas fixas existentes.
 
 A busca por nome, @handle e segmento ignora acentos, maiúsculas e espaços nas pontas. Um termo só de espaços mostra a consulta completa dos demais filtros. Os textos originais são preservados; pontuação e espaços internos continuam significativos. Buscar não altera leads nem registra atividades.
+
+Leads com status legado continuam consultáveis pelo filtro de status e aparecem em **Outros status** no funil, com seu valor original. Registros sem status definido também permanecem visíveis nesse agrupamento. A consulta não converte nem regrava etapas; mudar para uma etapa conhecida continua sendo uma edição explícita.

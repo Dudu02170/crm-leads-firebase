@@ -158,6 +158,7 @@
     .kanban { grid-template-columns: 1fr; }
     .form-grid { grid-template-columns: 1fr; }
   }
+.kcard-status{font-size:11px;color:var(--text2);margin-top:5px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -480,7 +481,7 @@ function getFiltered() {
   }).map(([id,l])=>({...l,id}));
 }
 
-function renderAll() { renderStats();renderSegFilter();renderOwnerFilter();if(currentTab==='leads')renderTable();if(currentTab==='kanban')renderKanban(); }
+function renderAll() { renderStats();renderStatusFilter();renderSegFilter();renderOwnerFilter();if(currentTab==='leads')renderTable();if(currentTab==='kanban')renderKanban(); }
 
 function renderStats() {
   const all=Object.values(leads);
@@ -494,6 +495,19 @@ function renderStats() {
     <div class="stat-card"><div class="stat-n">${counts['Catálogo enviado']}</div><div class="stat-l">Catálogo enviado</div></div>
     <div class="stat-card"><div class="stat-n" style="color:${counts['Em fechamento']>0?'var(--teal-text)':'inherit'}">${counts['Em fechamento']}</div><div class="stat-l">🔥 Em fechamento</div></div>
     <div class="stat-card"><div class="stat-n" style="color:${atrasados>0?'var(--red-mid)':'inherit'}">${atrasados}</div><div class="stat-l">Parados +7 dias</div></div>`;
+}
+
+function renderStatusFilter() {
+  const select=document.getElementById('filter-status');if(!select)return;
+  const current=select.value;
+  const legacy=[...new Set(Object.values(leads).map(lead=>lead.status)
+    .filter(status=>typeof status==='string'&&status.trim()&&!STATUS_LIST.includes(status)))]
+    .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const values=[...STATUS_LIST,...legacy];
+  select.replaceChildren(new Option('Todos os status',''),
+    ...STATUS_LIST.map(status=>new Option(status,status)),
+    ...legacy.map(status=>new Option('Legado: '+status,status)));
+  select.value=values.includes(current)?current:'';
 }
 
 function renderSegFilter() {
@@ -577,9 +591,12 @@ function renderTable() {
 
 function renderKanban() {
   const k=document.getElementById('kanban');if(!k)return;
-  k.innerHTML=STATUS_LIST.map(s=>{
-    const sl=Object.entries(leads).filter(([,l])=>l.status===s).map(([id,l])=>({...l,id}));
-    return`<div class="kol">
+  const rows=Object.entries(leads).map(([id,lead])=>({...lead,id}));
+  const groups=STATUS_LIST.map(status=>({status,rows:rows.filter(lead=>lead.status===status)}));
+  const others=rows.filter(lead=>!STATUS_LIST.includes(lead.status));
+  if(others.length)groups.push({status:'Outros status',rows:others,legacy:true});
+  k.innerHTML=groups.map(({status:s,rows:sl,legacy})=>{
+    return`<div class="kol" ${legacy?'data-legacy-column':''}>
       <div class="kol-header"><span>${s}</span><span>${sl.length}</span></div>
       ${sl.length?sl.map(l=>{
         const igH=igUrl(l.ig);const d=daysSince(l.data);
@@ -587,6 +604,7 @@ function renderKanban() {
         return`<div class="kcard" onclick="openModal('${l.id}')">
           <div class="kcard-name">${escapeHTML(l.nome||'—')}</div>
           <div class="kcard-seg">${escapeHTML(l.seg||'')}</div>
+          ${legacy?`<div class="kcard-status">Status: ${escapeHTML(typeof l.status==='string'&&l.status.trim()?l.status:'Sem status definido')}</div>`:''}
           ${l.notas?`<div class="kcard-nota">${escapeHTML(l.notas)}</div>`:''}
           ${validContactDate(l.proximoContato)?`<div class="kcard-next">Próximo contato: ${nextContactBadge(l.proximoContato)}</div>`:''}
           <div class="kcard-footer">

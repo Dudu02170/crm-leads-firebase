@@ -78,3 +78,6 @@ QA-CRM-009: Salvar recusa editar um lead que já não existe no snapshot local, 
 
 ## Busca sem acentos (QA-CRM-011)
 53 Selenium previstos: dois novos com nomes compostos/decompostos, segmento, @handle, espaços nas pontas, interseção dos filtros e resumo; consulta vazia, texto literal, ida ao funil/snapshot e limpeza com foco/ordem. Comparam estado completo e gravações, mantendo os 51 anteriores e o adaptador. Critérios e limites em CONTINUITY.md; conferir logs finais do Actions/PR #2. Firebase permanece simulado em memória.
+
+## Status legados na consulta e no funil (QA-CRM-012)
+Dois Selenium novos, 57 previstos com os 55 anteriores preservados, cobrem status literal no filtro/funil/editor, ausência/vazio sem omissão, filtros combinados, edição explícita e snapshots fictícios que conservam/removem opção e coluna adicional. Conferem estado, atividades e lotes; suporte/fixtures/adaptador/dependências intactos. Funil global e filtros só na tabela; sem migração/cadastro de etapas. Critérios/limites em CONTINUITY.md e resultado/logs no Actions/PR #2.
