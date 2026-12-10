@@ -81,3 +81,6 @@ QA-CRM-009: Salvar recusa editar um lead que já não existe no snapshot local, 
 
 ## Status legados na consulta e no funil (QA-CRM-012)
 Dois Selenium novos, 57 previstos com os 55 anteriores preservados, cobrem status literal no filtro/funil/editor, ausência/vazio sem omissão, filtros combinados, edição explícita e snapshots fictícios que conservam/removem opção e coluna adicional. Conferem estado, atividades e lotes; suporte/fixtures/adaptador/dependências intactos. Funil global e filtros só na tabela; sem migração/cadastro de etapas. Critérios/limites em CONTINUITY.md e resultado/logs no Actions/PR #2.
+
+## Fila dos próximos sete dias
+Três Selenium novos (60 previstos, 57 anteriores intactos) cobrem hoje e seis dias seguintes, bordas/fora/ausência/datas impossíveis, combinação dos filtros/resumo/vazio/limpeza e hoje local em São Paulo nas viradas de ano/fevereiro bissexto. Snapshot no funil recalcula lista ao voltar. Dados/atividades/gravações/lotes completos conferidos. Firebase em memória; suporte/fixtures gerais/adaptador/dependências intactos. Critérios/limites em CONTINUITY.md; conferir Actions/PR #2.

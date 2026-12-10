@@ -229,6 +229,7 @@
           <option value="hoje">Somente hoje</option>
           <option value="atrasado">Somente atrasados</option>
           <option value="futuro">Futuros</option>
+          <option value="semana">Próximos 7 dias (inclui hoje)</option>
           <option value="sem">Sem próximo contato</option>
         </select>
         <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
@@ -374,6 +375,12 @@ function todayLocalISO() {
   const date=new Date();
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
+// Aritmética de datas ISO; UTC é usado só para somar dias do calendário.
+function nextContactWeekEnd(today) {
+  const date=new Date(today+'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate()+6);
+  return date.toISOString().slice(0,10);
+}
 function nextContactBadge(value) {
   if(!validContactDate(value))return '—';
   const today=todayLocalISO(),[year,month,day]=value.split('-');
@@ -463,7 +470,7 @@ function getFiltered() {
   const fg=(document.getElementById('filter-seg')||{}).value||'';
   const agenda=document.getElementById('filter-agenda').value;
   const owner=document.getElementById('filter-owner').value;
-  const today=todayLocalISO();
+  const today=todayLocalISO(),weekEnd=agenda==='semana'?nextContactWeekEnd(today):'';
   return Object.entries(leads).filter(([id,l])=>{
     if(q&&![l.nome,l.ig,l.seg].some(value=>normalizeLeadSearch(value).includes(q)))return false;
     if(fs&&l.status!==fs)return false;
@@ -476,6 +483,7 @@ function getFiltered() {
     if(agenda==='hoje'&&(!scheduled||l.proximoContato!==today))return false;
     if(agenda==='atrasado'&&(!scheduled||l.proximoContato>=today))return false;
     if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
+    if(agenda==='semana'&&(!scheduled||l.proximoContato<today||l.proximoContato>weekEnd))return false;
     if(agenda==='sem'&&scheduled)return false;
     return true;
   }).map(([id,l])=>({...l,id}));
