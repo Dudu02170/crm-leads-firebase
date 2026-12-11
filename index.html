@@ -232,6 +232,8 @@
           <option value="semana">Próximos 7 dias (inclui hoje)</option>
           <option value="sem">Sem próximo contato</option>
         </select>
+        <label>Próximo contato de <input type="date" id="filter-contact-from" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
+        <label>Até <input type="date" id="filter-contact-until" aria-label="Próximo contato até" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
         <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
           <option value="updated">Atualizados recentemente</option>
           <option value="proximo">Próximo contato (mais antigo primeiro)</option>
@@ -239,6 +241,8 @@
         <button class="btn" id="clear-lead-filters" type="button" onclick="clearLeadFilters()" disabled>Limpar filtros</button>
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
       </div>
+      <p id="contact-period-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Limites inclusivos do próximo contato, combinados com a agenda e os outros filtros. Sem datas, mantém todos os agendamentos da consulta.</p>
+      <p id="contact-period-error" role="alert" hidden style="color:var(--red-text);margin:0 0 8px"></p>
       <p id="queue-summary" role="status" aria-live="polite" style="font-size:13px;color:var(--text2);margin:0 0 12px"></p>
       <div class="table-wrap">
         <table>
@@ -471,6 +475,8 @@ function getFiltered() {
   const agenda=document.getElementById('filter-agenda').value;
   const owner=document.getElementById('filter-owner').value;
   const today=todayLocalISO(),weekEnd=agenda==='semana'?nextContactWeekEnd(today):'';
+  const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
+  if(from&&until&&from>until)return [];
   return Object.entries(leads).filter(([id,l])=>{
     if(q&&![l.nome,l.ig,l.seg].some(value=>normalizeLeadSearch(value).includes(q)))return false;
     if(fs&&l.status!==fs)return false;
@@ -479,6 +485,7 @@ function getFiltered() {
     if(owner==='none'&&assigned)return false;
     if(owner.startsWith('owner:')&&assigned!==owner.slice(6))return false;
     const scheduled=validContactDate(l.proximoContato);
+    if((from||until)&&(!scheduled||(from&&l.proximoContato<from)||(until&&l.proximoContato>until)))return false;
     if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
     if(agenda==='hoje'&&(!scheduled||l.proximoContato!==today))return false;
     if(agenda==='atrasado'&&(!scheduled||l.proximoContato>=today))return false;
@@ -542,7 +549,7 @@ function compareNextContact(a,b) {
   return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
 }
 
-const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda'];
+const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until'];
 function clearLeadFilters() {
   LEAD_FILTER_IDS.forEach(id=>document.getElementById(id).value='');
   renderTable();
@@ -569,6 +576,15 @@ function renderTable() {
   const fl=getFiltered().sort(order==='proximo'?compareNextContact:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tb=document.getElementById('tbody');if(!tb)return;
   renderQueueSummary(fl);
+  const from=document.getElementById('filter-contact-from').value,until=document.getElementById('filter-contact-until').value;
+  const periodError=document.getElementById('contact-period-error');
+  periodError.hidden=!(from&&until&&from>until);
+  periodError.textContent=periodError.hidden?'':'A data final do próximo contato deve ser igual ou posterior à inicial.';
+  if(!periodError.hidden){
+    document.getElementById('queue-summary').textContent='Período de próximo contato inválido.';
+    tb.innerHTML='<tr><td colspan="9"><div class="empty">Corrija o período para consultar os leads.</div></td></tr>';
+    return;
+  }
   if(!fl.length){tb.innerHTML=`<tr><td colspan="9"><div class="empty">Nenhum lead encontrado.</div></td></tr>`;return;}
   tb.innerHTML=fl.map(l=>{
     const av=avatarColor(l.nome);const bkey=STATUS_KEY[l.status]||'Prospect';

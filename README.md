@@ -45,3 +45,5 @@ A busca por nome, @handle e segmento ignora acentos, maiúsculas e espaços nas 
 Leads com status legado continuam consultáveis pelo filtro de status e aparecem em **Outros status** no funil, com seu valor original. Registros sem status definido também permanecem visíveis nesse agrupamento. A consulta não converte nem regrava etapas; mudar para uma etapa conhecida continua sendo uma edição explícita.
 
 O filtro **Próximos 7 dias (inclui hoje)** mostra os agendamentos de hoje até seis dias depois, pelo calendário local, combinando os demais critérios e o resumo. Não inclui atrasados nem datas inválidas e não altera os leads. A janela é recalculada ao renderizar a consulta; não envia lembretes ou mensagens automaticamente.
+
+Os campos **Próximo contato de/Até** permitem consultar um período personalizado, com limites inclusivos e independentes, combinando agenda e demais filtros. Datas inválidas/ausentes não entram quando há limite. Período invertido informa erro; corrigir ou **Limpar filtros** recupera a consulta, mantendo a ordenação. Funil continua global; consultar não altera leads nem registra contatos.

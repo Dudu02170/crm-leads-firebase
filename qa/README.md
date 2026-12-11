@@ -84,3 +84,6 @@ Dois Selenium novos, 57 previstos com os 55 anteriores preservados, cobrem statu
 
 ## Fila dos próximos sete dias
 Três Selenium novos (60 previstos, 57 anteriores intactos) cobrem hoje e seis dias seguintes, bordas/fora/ausência/datas impossíveis, combinação dos filtros/resumo/vazio/limpeza e hoje local em São Paulo nas viradas de ano/fevereiro bissexto. Snapshot no funil recalcula lista ao voltar. Dados/atividades/gravações/lotes completos conferidos. Firebase em memória; suporte/fixtures gerais/adaptador/dependências intactos. Critérios/limites em CONTINUITY.md; conferir Actions/PR #2.
+
+## Período de próximos contatos
+Três Selenium novos, 63 previstos com os 60 anteriores intactos: datas inclusivas/limites independentes e inválidos, interseção com toda a fila, erro sem resultado obsoleto/limpeza por teclado, retorno/snapshot no funil e reagendamento explícito. Conferem leads/atividades/escritas/lotes completos. Critérios em CONTINUITY.md; execução/logs no Actions/PR #2. Datas nativas via ISO/eventos no Chrome, Firebase em memória; sem calendário visual, Firebase/SDK/regras/durabilidade/concorrência reais ou mensagens externas.
