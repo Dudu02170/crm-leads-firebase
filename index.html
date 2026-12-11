@@ -78,6 +78,7 @@
   .toolbar input { flex: 1; min-width: 180px; }
   .btn { padding: 7px 14px; font-size: 13px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); cursor: pointer; }
   .btn:hover { background: var(--bg2); }
+  .btn:disabled { opacity: 0.55; cursor: default; }
   .btn-primary { background: var(--text); color: var(--bg); border-color: transparent; }
   .btn-primary:hover { opacity: 0.82; }
   .btn-sm { padding: 4px 10px; font-size: 12px; }
@@ -157,6 +158,7 @@
     .kanban { grid-template-columns: 1fr; }
     .form-grid { grid-template-columns: 1fr; }
   }
+.kcard-status{font-size:11px;color:var(--text2);margin-top:5px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -212,18 +214,41 @@
           <option value="">Todos os status</option>
           <option>Prospect</option><option>Primeiro contato</option>
           <option>Em contato</option><option>Catálogo enviado</option>
-          <option>Fechado</option><option>Perdido</option>
+          <option>Em fechamento</option><option>Fechado</option><option>Perdido</option>
         </select>
         <select id="filter-seg" onchange="renderTable()">
           <option value="">Todos os segmentos</option>
         </select>
+        <select id="filter-owner" aria-label="Filtrar por responsável" onchange="renderTable()">
+          <option value="">Todos os responsáveis</option>
+          <option value="none">Sem responsável</option>
+        </select>
+        <select id="filter-agenda" aria-label="Filtrar próximos contatos" onchange="renderTable()">
+          <option value="">Todos os agendamentos</option>
+          <option value="pendente">Hoje ou atrasados</option>
+          <option value="hoje">Somente hoje</option>
+          <option value="atrasado">Somente atrasados</option>
+          <option value="futuro">Futuros</option>
+          <option value="semana">Próximos 7 dias (inclui hoje)</option>
+          <option value="sem">Sem próximo contato</option>
+        </select>
+        <label>Próximo contato de <input type="date" id="filter-contact-from" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
+        <label>Até <input type="date" id="filter-contact-until" aria-label="Próximo contato até" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
+        <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
+          <option value="updated">Atualizados recentemente</option>
+          <option value="proximo">Próximo contato (mais antigo primeiro)</option>
+        </select>
+        <button class="btn" id="clear-lead-filters" type="button" onclick="clearLeadFilters()" disabled>Limpar filtros</button>
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
       </div>
+      <p id="contact-period-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Limites inclusivos do próximo contato, combinados com a agenda e os outros filtros. Sem datas, mantém todos os agendamentos da consulta.</p>
+      <p id="contact-period-error" role="alert" hidden style="color:var(--red-text);margin:0 0 8px"></p>
+      <p id="queue-summary" role="status" aria-live="polite" style="font-size:13px;color:var(--text2);margin:0 0 12px"></p>
       <div class="table-wrap">
         <table>
           <thead><tr>
             <th>Lead</th><th>Segmento</th><th>Status</th>
-            <th>Interesse</th><th>Responsável</th><th>Último contato</th><th>Dias parado</th><th>Ações</th>
+            <th>Interesse</th><th>Responsável</th><th>Último contato</th><th>Dias parado</th><th>Próximo contato</th><th>Ações</th>
           </tr></thead>
           <tbody id="tbody"></tbody>
         </table>
@@ -309,10 +334,11 @@
     </div>
     <div class="form-row"><label>Interesse / Produto</label><input id="f-interesse" placeholder="Ex: Resina epoxi cristal, 10kg/mês"></div>
     <div class="form-row"><label>Data do último contato</label><input type="date" id="f-data"></div>
+    <div class="form-row"><label for="f-proximo">Próximo contato (opcional)</label><input type="date" id="f-proximo" max="9999-12-31"></div>
     <div class="form-row"><label>Notas</label><textarea id="f-notas" placeholder="Observações, objeções, próximos passos..."></textarea></div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal()">Cancelar</button>
-      <button class="btn btn-primary" onclick="saveLead()">Salvar</button>
+      <button class="btn btn-primary" id="save-lead-btn" onclick="saveLead()">Salvar</button>
     </div>
   </div>
 </div>
@@ -336,16 +362,58 @@ const STATUS_KEY = {'Prospect':'Prospect','Primeiro contato':'Primeiro','Em cont
 
 let db, auth, currentUser, leadsRef, activityRef, presenceRef;
 let leads = {}, editingId = null, currentTab = 'leads';
+let savingLead = false;
+const pendingContacts = new Set();
+const pendingSchedules = new Set();
+const pendingDeletes = new Set();
 
 function initials(n) { return (n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase().slice(0,2); }
 function avatarColor(n) { let h=0; for(let c of (n||'?')) h+=c.charCodeAt(0); return AVATAR_COLORS[h%AVATAR_COLORS.length]; }
 function fmtDate(d) { if(!d) return '—'; const[y,m,dd]=d.split('-'); return `${dd}/${m}`; }
-function daysSince(d) { if(!d) return null; return Math.floor((new Date()-new Date(d))/(1000*60*60*24)); }
+function validContactDate(value) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+function todayLocalISO() {
+  const date=new Date();
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+// Aritmética de datas ISO; UTC é usado só para somar dias do calendário.
+function nextContactWeekEnd(today) {
+  const date=new Date(today+'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate()+6);
+  return date.toISOString().slice(0,10);
+}
+function nextContactBadge(value) {
+  if(!validContactDate(value))return '—';
+  const today=todayLocalISO(),[year,month,day]=value.split('-');
+  const label=value<today?'Atrasado':value===today?'Hoje':'Agendado';
+  const cls=value<today?'days-late':value===today?'days-warn':'days-ok';
+  return `<span class="days-badge ${cls}">${label} · ${day}/${month}/${year}</span>`;
+}
+function daysSince(d) {
+  if(!validContactDate(d))return null;
+  // Compara dias do calendário local, sem depender da hora ou da duração do dia no fuso.
+  return Math.round((Date.parse(todayLocalISO()+'T00:00:00Z')-Date.parse(d+'T00:00:00Z'))/86400000);
+}
 function daysBadge(d) {
   const n = daysSince(d);
   if(n===null) return '—';
   const cls = n<=3?'days-ok':n<=7?'days-warn':'days-late';
   return `<span class="days-badge ${cls}">${n}d</span>`;
+}
+function escapeHTML(value) {
+  return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+function activityHTML(value) {
+  const template=document.createElement('template');template.innerHTML=String(value??'');
+  const render=nodes=>Array.from(nodes).map(node=>{
+    if(node.nodeType===Node.TEXT_NODE)return escapeHTML(node.textContent);
+    if(node.nodeType===Node.ELEMENT_NODE&&node.tagName==='STRONG')return `<strong>${render(node.childNodes)}</strong>`;
+    return node.nodeType===Node.ELEMENT_NODE?escapeHTML(node.outerHTML):'';
+  }).join('');
+  return render(template.content.childNodes);
 }
 function igUrl(h) { if(!h) return null; const s=h.replace('@','').trim(); return s?`https://instagram.com/${s}`:null; }
 function waUrl(w) { if(!w) return null; const n=w.replace(/\D/g,''); return n?`https://wa.me/${n}`:null; }
@@ -396,19 +464,39 @@ function startApp() {
   activityRef.limitToLast(30).on('value',snap=>{const items=[];snap.forEach(c=>items.unshift(c.val()));renderActivity(items);});
 }
 
+function normalizeLeadSearch(value) {
+  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+}
+
 function getFiltered() {
-  const q=(document.getElementById('search')||{}).value?.toLowerCase()||'';
+  const q=normalizeLeadSearch(document.getElementById('search').value);
   const fs=(document.getElementById('filter-status')||{}).value||'';
   const fg=(document.getElementById('filter-seg')||{}).value||'';
+  const agenda=document.getElementById('filter-agenda').value;
+  const owner=document.getElementById('filter-owner').value;
+  const today=todayLocalISO(),weekEnd=agenda==='semana'?nextContactWeekEnd(today):'';
+  const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
+  if(from&&until&&from>until)return [];
   return Object.entries(leads).filter(([id,l])=>{
-    if(q&&!l.nome?.toLowerCase().includes(q)&&!l.ig?.toLowerCase().includes(q)&&!l.seg?.toLowerCase().includes(q))return false;
+    if(q&&![l.nome,l.ig,l.seg].some(value=>normalizeLeadSearch(value).includes(q)))return false;
     if(fs&&l.status!==fs)return false;
     if(fg&&l.seg!==fg)return false;
+    const assigned=leadOwner(l);
+    if(owner==='none'&&assigned)return false;
+    if(owner.startsWith('owner:')&&assigned!==owner.slice(6))return false;
+    const scheduled=validContactDate(l.proximoContato);
+    if((from||until)&&(!scheduled||(from&&l.proximoContato<from)||(until&&l.proximoContato>until)))return false;
+    if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
+    if(agenda==='hoje'&&(!scheduled||l.proximoContato!==today))return false;
+    if(agenda==='atrasado'&&(!scheduled||l.proximoContato>=today))return false;
+    if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
+    if(agenda==='semana'&&(!scheduled||l.proximoContato<today||l.proximoContato>weekEnd))return false;
+    if(agenda==='sem'&&scheduled)return false;
     return true;
   }).map(([id,l])=>({...l,id}));
 }
 
-function renderAll() { renderStats();renderSegFilter();if(currentTab==='leads')renderTable();if(currentTab==='kanban')renderKanban(); }
+function renderAll() { renderStats();renderStatusFilter();renderSegFilter();renderOwnerFilter();if(currentTab==='leads')renderTable();if(currentTab==='kanban')renderKanban(); }
 
 function renderStats() {
   const all=Object.values(leads);
@@ -424,54 +512,127 @@ function renderStats() {
     <div class="stat-card"><div class="stat-n" style="color:${atrasados>0?'var(--red-mid)':'inherit'}">${atrasados}</div><div class="stat-l">Parados +7 dias</div></div>`;
 }
 
+function renderStatusFilter() {
+  const select=document.getElementById('filter-status');if(!select)return;
+  const current=select.value;
+  const legacy=[...new Set(Object.values(leads).map(lead=>lead.status)
+    .filter(status=>typeof status==='string'&&status.trim()&&!STATUS_LIST.includes(status)))]
+    .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const values=[...STATUS_LIST,...legacy];
+  select.replaceChildren(new Option('Todos os status',''),
+    ...STATUS_LIST.map(status=>new Option(status,status)),
+    ...legacy.map(status=>new Option('Legado: '+status,status)));
+  select.value=values.includes(current)?current:'';
+}
+
 function renderSegFilter() {
   const segs=[...new Set(Object.values(leads).map(l=>l.seg))].filter(Boolean).sort();
   const sel=document.getElementById('filter-seg');const cur=sel?.value||'';
-  if(sel)sel.innerHTML='<option value="">Todos os segmentos</option>'+segs.map(s=>`<option value="${s}"${s===cur?' selected':''}>${s}</option>`).join('');
+  if(sel)sel.replaceChildren(new Option('Todos os segmentos',''),...segs.map(s=>new Option(s,s,false,s===cur)));
+}
+
+function leadOwner(lead) {
+  return typeof lead.owner==='string'&&lead.owner.trim()?lead.owner:'';
+}
+function renderOwnerFilter() {
+  const sel=document.getElementById('filter-owner');if(!sel)return;
+  const cur=sel.value,owners=[...new Set(Object.values(leads).map(leadOwner).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  sel.replaceChildren(new Option('Todos os responsáveis',''),new Option('Sem responsável','none',false,cur==='none'),
+    ...owners.map(owner=>new Option('Responsável: '+owner,'owner:'+owner,false,'owner:'+owner===cur)));
+}
+
+function compareNextContact(a,b) {
+  const scheduledA=validContactDate(a.proximoContato),scheduledB=validContactDate(b.proximoContato);
+  if(scheduledA!==scheduledB)return scheduledA?-1:1;
+  if(scheduledA&&a.proximoContato!==b.proximoContato)return a.proximoContato<b.proximoContato?-1:1;
+  return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
+}
+
+const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until'];
+function clearLeadFilters() {
+  LEAD_FILTER_IDS.forEach(id=>document.getElementById(id).value='');
+  renderTable();
+  document.getElementById('search').focus();
+}
+function renderQueueSummary(filtered) {
+  const counts={late:0,today:0,future:0,none:0},today=todayLocalISO();
+  for(const lead of filtered){
+    if(!validContactDate(lead.proximoContato))counts.none++;
+    else if(lead.proximoContato<today)counts.late++;
+    else if(lead.proximoContato===today)counts.today++;
+    else counts.future++;
+  }
+  const plural=(n,one,many)=>n+' '+(n===1?one:many);
+  document.getElementById('queue-summary').textContent=
+    filtered.length+' de '+Object.keys(leads).length+' leads nesta consulta · '+
+    plural(counts.late,'atrasado','atrasados')+' · '+counts.today+' para hoje · '+
+    plural(counts.future,'futuro','futuros')+' · '+counts.none+' sem agendamento';
+  document.getElementById('clear-lead-filters').disabled=!LEAD_FILTER_IDS.some(id=>document.getElementById(id).value!=='');
 }
 
 function renderTable() {
-  const fl=getFiltered().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const order=document.getElementById('order-leads').value;
+  const fl=getFiltered().sort(order==='proximo'?compareNextContact:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tb=document.getElementById('tbody');if(!tb)return;
-  if(!fl.length){tb.innerHTML=`<tr><td colspan="8"><div class="empty">Nenhum lead encontrado.</div></td></tr>`;return;}
+  renderQueueSummary(fl);
+  const from=document.getElementById('filter-contact-from').value,until=document.getElementById('filter-contact-until').value;
+  const periodError=document.getElementById('contact-period-error');
+  periodError.hidden=!(from&&until&&from>until);
+  periodError.textContent=periodError.hidden?'':'A data final do próximo contato deve ser igual ou posterior à inicial.';
+  if(!periodError.hidden){
+    document.getElementById('queue-summary').textContent='Período de próximo contato inválido.';
+    tb.innerHTML='<tr><td colspan="9"><div class="empty">Corrija o período para consultar os leads.</div></td></tr>';
+    return;
+  }
+  if(!fl.length){tb.innerHTML=`<tr><td colspan="9"><div class="empty">Nenhum lead encontrado.</div></td></tr>`;return;}
   tb.innerHTML=fl.map(l=>{
     const av=avatarColor(l.nome);const bkey=STATUS_KEY[l.status]||'Prospect';
     const igH=igUrl(l.ig);const waH=waUrl(l.wa);
     return`<tr>
       <td><div class="name-cell">
-        <div class="avatar" style="background:${av.bg};color:${av.tx}">${initials(l.nome)}</div>
-        <div><div>${l.nome||'—'}</div>
+        <div class="avatar" style="background:${av.bg};color:${av.tx}">${escapeHTML(initials(l.nome))}</div>
+        <div><div>${escapeHTML(l.nome||'—')}</div>
         <div style="display:flex;gap:6px;margin-top:2px">
-          ${igH?`<a class="ig-link" href="${igH}" target="_blank">${l.ig}</a>`:''}
-          ${waH?`<a class="wa-link" href="${waH}" target="_blank">WhatsApp</a>`:''}
+          ${igH?`<a class="ig-link" href="${escapeHTML(igH)}" target="_blank">${escapeHTML(l.ig)}</a>`:''}
+          ${waH?`<a class="wa-link" href="${escapeHTML(waH)}" target="_blank">WhatsApp</a>`:''}
         </div></div>
       </div></td>
-      <td>${l.seg||'—'}</td>
-      <td><span class="badge b-${bkey}">${l.status}</span></td>
-      <td>${l.interesse||'—'}</td>
-      <td style="font-size:12px;color:var(--text2)">${l.owner||'—'}</td>
-      <td>${fmtDate(l.data)}</td>
-      <td>${daysBadge(l.data)}</td>
-      <td><button class="btn btn-sm" onclick="openModal('${l.id}')">Editar</button> <button class="btn btn-sm btn-danger" onclick="deleteLead('${l.id}')">✕</button></td>
+      <td>${escapeHTML(l.seg||'—')}</td>
+      <td><span class="badge b-${bkey}">${escapeHTML(l.status)}</span></td>
+      <td>${escapeHTML(l.interesse||'—')}</td>
+      <td style="font-size:12px;color:var(--text2)">${escapeHTML(l.owner||'—')}</td>
+      <td class="last-contact">${escapeHTML(fmtDate(l.data))}</td>
+      <td class="days-idle">${daysBadge(l.data)}</td>
+      <td class="next-contact">${nextContactBadge(l.proximoContato)}</td>
+      <td><button class="btn btn-sm" onclick="openModal('${l.id}')" ${pendingDeletes.has(l.id)?'disabled':''}>Editar</button>
+      <button class="btn btn-sm" data-contact-id="${l.id}" onclick="recordContact('${l.id}')" ${pendingContacts.has(l.id)||pendingDeletes.has(l.id)||l.data===todayLocalISO()?'disabled':''} title="${l.data===todayLocalISO()?'Contato já registrado hoje':'Registrar contato realizado sem alterar o próximo agendamento'}">${pendingContacts.has(l.id)?'Registrando...':'Contato feito hoje'}</button>
+      ${canCompleteSchedule(l)?`<button class="btn btn-sm" data-complete-schedule-id="${l.id}" onclick="completeSchedule('${l.id}')" ${pendingSchedules.has(l.id)||pendingDeletes.has(l.id)?'disabled':''} title="Remover o agendamento de hoje ou atrasado após o contato realizado">${pendingSchedules.has(l.id)?'Concluindo...':'Concluir agendamento'}</button>`:''}
+      <button class="btn btn-sm btn-danger" data-delete-id="${l.id}" onclick="deleteLead('${l.id}')" ${pendingDeletes.has(l.id)||pendingContacts.has(l.id)||pendingSchedules.has(l.id)?'disabled':''} aria-label="Remover lead">${pendingDeletes.has(l.id)?'Removendo...':'✕'}</button></td>
     </tr>`;
   }).join('');
 }
 
 function renderKanban() {
   const k=document.getElementById('kanban');if(!k)return;
-  k.innerHTML=STATUS_LIST.map(s=>{
-    const sl=Object.entries(leads).filter(([,l])=>l.status===s).map(([id,l])=>({...l,id}));
-    return`<div class="kol">
+  const rows=Object.entries(leads).map(([id,lead])=>({...lead,id}));
+  const groups=STATUS_LIST.map(status=>({status,rows:rows.filter(lead=>lead.status===status)}));
+  const others=rows.filter(lead=>!STATUS_LIST.includes(lead.status));
+  if(others.length)groups.push({status:'Outros status',rows:others,legacy:true});
+  k.innerHTML=groups.map(({status:s,rows:sl,legacy})=>{
+    return`<div class="kol" ${legacy?'data-legacy-column':''}>
       <div class="kol-header"><span>${s}</span><span>${sl.length}</span></div>
       ${sl.length?sl.map(l=>{
         const igH=igUrl(l.ig);const d=daysSince(l.data);
         const dc=d===null?'':d<=3?'var(--green-text)':d<=7?'var(--amber-text)':'var(--red-mid)';
         return`<div class="kcard" onclick="openModal('${l.id}')">
-          <div class="kcard-name">${l.nome||'—'}</div>
-          <div class="kcard-seg">${l.seg||''}</div>
-          ${l.notas?`<div class="kcard-nota">${l.notas}</div>`:''}
+          <div class="kcard-name">${escapeHTML(l.nome||'—')}</div>
+          <div class="kcard-seg">${escapeHTML(l.seg||'')}</div>
+          ${legacy?`<div class="kcard-status">Status: ${escapeHTML(typeof l.status==='string'&&l.status.trim()?l.status:'Sem status definido')}</div>`:''}
+          ${l.notas?`<div class="kcard-nota">${escapeHTML(l.notas)}</div>`:''}
+          ${validContactDate(l.proximoContato)?`<div class="kcard-next">Próximo contato: ${nextContactBadge(l.proximoContato)}</div>`:''}
           <div class="kcard-footer">
-            ${igH?`<a class="kcard-ig" href="${igH}" target="_blank" onclick="event.stopPropagation()">${l.ig}</a>`:'<span></span>'}
+            ${igH?`<a class="kcard-ig" href="${escapeHTML(igH)}" target="_blank" onclick="event.stopPropagation()">${escapeHTML(l.ig)}</a>`:'<span></span>'}
             ${d!==null?`<span style="font-size:10px;color:${dc};font-weight:500">${d}d</span>`:''}
           </div>
         </div>`;
@@ -483,28 +644,46 @@ function renderKanban() {
 function renderActivity(items) {
   const el=document.getElementById('activity-list');if(!el)return;
   if(!items.length){el.innerHTML='<div class="empty">Nenhuma atividade ainda.</div>';return;}
-  el.innerHTML=items.map(a=>`<div class="activity-item"><span class="activity-who">${a.who}</span> ${a.action}<span style="float:right;color:var(--text3)">${new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></div>`).join('');
+  el.innerHTML=items.map(a=>`<div class="activity-item"><span class="activity-who">${escapeHTML(a.who)}</span> ${activityHTML(a.action)}<span style="float:right;color:var(--text3)">${new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></div>`).join('');
 }
 
 function openModal(id=null) {
+  if(savingLead||pendingDeletes.has(id))return;
   editingId=id;const l=id?(leads[id]||{}):{};
   document.getElementById('modal-title').textContent=id?'Editar lead':'Novo lead';
   document.getElementById('f-nome').value=l.nome||'';
   document.getElementById('f-ig').value=l.ig||'';
   document.getElementById('f-wa').value=l.wa||'';
   document.getElementById('f-cidade').value=l.cidade||'';
-  document.getElementById('f-seg').value=l.seg||'Artesanato/Ateliê';
-  document.getElementById('f-status').value=l.status||'Prospect';
+  const segment=document.getElementById('f-seg');
+  if(l.seg&&!Array.from(segment.options).some(option=>option.value===l.seg))segment.add(new Option(l.seg,l.seg));
+  segment.value=l.seg||'Artesanato/Ateliê';
+  const statusSelect=document.getElementById('f-status');
+  statusSelect.querySelectorAll('[data-legacy-status]').forEach(option=>option.remove());
+  if(typeof l.status==='string'&&l.status&&!Array.from(statusSelect.options).some(option=>option.value===l.status)){
+    const option=new Option(l.status,l.status);option.dataset.legacyStatus='true';statusSelect.add(option);
+  }
+  statusSelect.value=l.status||'Prospect';
   document.getElementById('f-interesse').value=l.interesse||'';
-  document.getElementById('f-data').value=l.data||new Date().toISOString().slice(0,10);
+  document.getElementById('f-data').value=id?(l.data||''):todayLocalISO();
+  document.getElementById('f-proximo').value=validContactDate(l.proximoContato)?l.proximoContato:'';
   document.getElementById('f-notas').value=l.notas||'';
   document.getElementById('modal-overlay').classList.add('open');
 }
-function closeModal(){document.getElementById('modal-overlay').classList.remove('open');editingId=null;}
+function closeModal(force=false){if(savingLead&&!force)return;document.getElementById('modal-overlay').classList.remove('open');editingId=null;}
 
 async function saveLead() {
+  if(savingLead)return;
+  if(editingId&&!leads[editingId]){
+    alert('Este lead foi removido e não está mais disponível. O rascunho foi mantido; cancele a edição para voltar à lista.');
+    return;
+  }
   const nome=document.getElementById('f-nome').value.trim()||'Sem nome';
   const ig=document.getElementById('f-ig').value.trim();
+  const proximoContato=document.getElementById('f-proximo').value;
+  if(proximoContato&&!validContactDate(proximoContato)){
+    alert('Informe uma data válida para o próximo contato.');return;
+  }
 
   // Verificação anti-duplicata pelo @Instagram
   if (ig) {
@@ -521,21 +700,89 @@ async function saveLead() {
   }
   const oldStatus=editingId?leads[editingId]?.status:null;
   const newStatus=document.getElementById('f-status').value;
-  const data={nome,ig,wa:document.getElementById('f-wa').value.trim(),seg:document.getElementById('f-seg').value,status:newStatus,interesse:document.getElementById('f-interesse').value.trim(),cidade:document.getElementById('f-cidade').value.trim(),data:document.getElementById('f-data').value,notas:document.getElementById('f-notas').value.trim(),owner:currentUser.displayName||currentUser.email.split('@')[0],updatedAt:Date.now()};
+  const data={nome,ig,wa:document.getElementById('f-wa').value.trim(),seg:document.getElementById('f-seg').value,status:newStatus,interesse:document.getElementById('f-interesse').value.trim(),cidade:document.getElementById('f-cidade').value.trim(),data:document.getElementById('f-data').value,proximoContato,notas:document.getElementById('f-notas').value.trim(),updatedAt:Date.now()};
   const who=currentUser.displayName||currentUser.email.split('@')[0];
-  if(editingId){await leadsRef.child(editingId).update(data);logActivity(who,oldStatus!==newStatus?`atualizou <strong>${nome}</strong> para ${newStatus}`:`editou <strong>${nome}</strong>`);}
-  else{const r=leadsRef.push();data.createdAt=Date.now();await r.set(data);logActivity(who,`adicionou <strong>${nome}</strong> como ${newStatus}`);}
-  closeModal();
+  savingLead=true;
+  const controls=Array.from(document.getElementById('modal-overlay').querySelectorAll('input,select,textarea,button')).map(el=>({el,disabled:el.disabled}));
+  controls.forEach(({el})=>el.disabled=true);
+  const button=document.getElementById('save-lead-btn'),label=button.textContent;button.textContent='Salvando...';
+  try {
+    const id=editingId||leadsRef.push().key,activityId=activityRef.push().key,updates={},ts=data.updatedAt;
+    // Responsável não é editável neste formulário; não o reenvie em atualizações.
+    if(editingId){for(const [key,value] of Object.entries(data))updates[`leads/${id}/${key}`]=value;}
+    else{data.owner=who;data.createdAt=ts;updates[`leads/${id}`]=data;}
+    const action=editingId?(oldStatus!==newStatus?`atualizou <strong>${escapeHTML(nome)}</strong> para ${escapeHTML(newStatus)}`:`editou <strong>${escapeHTML(nome)}</strong>`):`adicionou <strong>${escapeHTML(nome)}</strong> como ${escapeHTML(newStatus)}`;
+    updates[`activity/${activityId}`]={who,action,ts};
+    await db.ref().update(updates);
+    closeModal(true);
+  } catch(error) {
+    alert('Não foi possível salvar o lead. Tente novamente.');
+  } finally {
+    savingLead=false;controls.forEach(({el,disabled})=>el.disabled=disabled);button.textContent=label;
+  }
 }
 
 async function deleteLead(id) {
-  const nome=leads[id]?.nome||'lead';
+  const lead=leads[id];
+  if(!lead||savingLead||pendingDeletes.has(id)||pendingContacts.has(id)||pendingSchedules.has(id))return;
+  const nome=lead.nome||'lead';
   if(!confirm(`Remover "${nome}"?`))return;
-  await leadsRef.child(id).remove();
-  logActivity(currentUser.displayName||currentUser.email.split('@')[0],`removeu <strong>${nome}</strong>`);
+  pendingDeletes.add(id);renderTable();
+  try {
+    const activityId=activityRef.push().key,ts=Date.now(),updates={};
+    updates[`leads/${id}`]=null;
+    updates[`activity/${activityId}`]={who:currentUser.displayName||currentUser.email.split('@')[0],action:`removeu <strong>${escapeHTML(nome)}</strong>`,ts};
+    await db.ref().update(updates);
+  } catch(error) {
+    alert('Não foi possível remover o lead. Tente novamente.');
+  } finally {
+    pendingDeletes.delete(id);renderTable();
+  }
 }
 
-function logActivity(who,action){activityRef.push({who,action,ts:Date.now()});}
+async function recordContact(id) {
+  const lead=leads[id],today=todayLocalISO();
+  if(!lead||pendingDeletes.has(id)||pendingContacts.has(id)||lead.data===today)return;
+  if(!confirm(`Registrar que o contato com "${lead.nome||'este lead'}" foi realizado hoje? O próximo agendamento será mantido.`))return;
+  pendingContacts.add(id);renderTable();
+  try {
+    const name=document.createElement('span');name.textContent=lead.nome||'lead';
+    const activityId=activityRef.push().key,ts=Date.now();
+    const updates={};
+    updates[`leads/${id}/data`]=today;
+    updates[`leads/${id}/updatedAt`]=ts;
+    updates[`activity/${activityId}`]={who:currentUser.displayName||currentUser.email.split('@')[0],action:`registrou contato realizado hoje com <strong>${name.innerHTML}</strong>`,ts};
+    await db.ref().update(updates);
+  } catch(error) {
+    alert('Não foi possível registrar o contato. Tente novamente.');
+  } finally {
+    pendingContacts.delete(id);renderTable();
+  }
+}
+
+function canCompleteSchedule(lead) {
+  const today=todayLocalISO();
+  return !!lead&&lead.data===today&&validContactDate(lead.proximoContato)&&lead.proximoContato<=today;
+}
+
+async function completeSchedule(id) {
+  const lead=leads[id];
+  if(!canCompleteSchedule(lead)||pendingDeletes.has(id)||pendingSchedules.has(id)||pendingContacts.has(id))return;
+  if(!confirm(`Concluir o agendamento de "${lead.nome||'este lead'}"? A data de próximo contato será removida. O contato realizado hoje será preservado.`))return;
+  pendingSchedules.add(id);renderTable();
+  try {
+    const name=document.createElement('span');name.textContent=lead.nome||'lead';
+    const activityId=activityRef.push().key,ts=Date.now(),updates={};
+    updates[`leads/${id}/proximoContato`]='';
+    updates[`leads/${id}/updatedAt`]=ts;
+    updates[`activity/${activityId}`]={who:currentUser.displayName||currentUser.email.split('@')[0],action:`concluiu o agendamento de <strong>${name.innerHTML}</strong>`,ts};
+    await db.ref().update(updates);
+  } catch(error) {
+    alert('Não foi possível concluir o agendamento. Tente novamente.');
+  } finally {
+    pendingSchedules.delete(id);renderTable();
+  }
+}
 
 function switchTab(t) {
   currentTab=t;
@@ -543,6 +790,7 @@ function switchTab(t) {
   document.querySelectorAll('.nav-tab').forEach(b=>b.classList.toggle('active',b.textContent.toLowerCase().includes(labels[t])));
   ['leads','kanban','atividade','estrategia'].forEach(id=>document.getElementById('tab-'+id).style.display=id===t?'block':'none');
   if(t==='kanban')renderKanban();
+  if(t==='leads')renderTable();
 }
 
 document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
