@@ -87,3 +87,7 @@ Três Selenium novos (60 previstos, 57 anteriores intactos) cobrem hoje e seis d
 
 ## Período de próximos contatos
 Três Selenium novos, 63 previstos com os 60 anteriores intactos: datas inclusivas/limites independentes e inválidos, interseção com toda a fila, erro sem resultado obsoleto/limpeza por teclado, retorno/snapshot no funil e reagendamento explícito. Conferem leads/atividades/escritas/lotes completos. Critérios em CONTINUITY.md; execução/logs no Actions/PR #2. Datas nativas via ISO/eventos no Chrome, Firebase em memória; sem calendário visual, Firebase/SDK/regras/durabilidade/concorrência reais ou mensagens externas.
+
+
+## Ordenação pelo último contato
+Três Selenium novos (66 previstos, 63 anteriores intactos) cobrem datas ausentes/impossíveis primeiro, datas válidas crescentes e desempates estáveis; ordens existentes, filtros/período/resumo/limpeza pelo teclado e retorno do funil; snapshot fictício e contato explícito com cancelamento/falha/espera/sucesso, preservando agenda e dados completos. Comparador real isolado validado localmente para ordem, imutabilidade, ano e bissexto; não constitui navegador. Sintaxe app/specs aprovada. Resultado/logs integrais no Actions/PR #2. Firebase em memória; sem integração real, mensagens externas, Java/backend, migração ou dependências novas. Critérios e limites em CONTINUITY.md.

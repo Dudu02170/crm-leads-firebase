@@ -237,6 +237,7 @@
         <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
           <option value="updated">Atualizados recentemente</option>
           <option value="proximo">Próximo contato (mais antigo primeiro)</option>
+          <option value="antigo">Último contato mais antigo (sem data válida primeiro)</option>
         </select>
         <button class="btn" id="clear-lead-filters" type="button" onclick="clearLeadFilters()" disabled>Limpar filtros</button>
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
@@ -549,6 +550,13 @@ function compareNextContact(a,b) {
   return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
 }
 
+function compareLastContact(a,b) {
+  const datedA=validContactDate(a.data),datedB=validContactDate(b.data);
+  if(datedA!==datedB)return datedA?1:-1;
+  if(datedA&&a.data!==b.data)return a.data<b.data?-1:1;
+  return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
+}
+
 const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until'];
 function clearLeadFilters() {
   LEAD_FILTER_IDS.forEach(id=>document.getElementById(id).value='');
@@ -573,7 +581,7 @@ function renderQueueSummary(filtered) {
 
 function renderTable() {
   const order=document.getElementById('order-leads').value;
-  const fl=getFiltered().sort(order==='proximo'?compareNextContact:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const fl=getFiltered().sort(order==='proximo'?compareNextContact:order==='antigo'?compareLastContact:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tb=document.getElementById('tbody');if(!tb)return;
   renderQueueSummary(fl);
   const from=document.getElementById('filter-contact-from').value,until=document.getElementById('filter-contact-until').value;

@@ -1284,3 +1284,86 @@ scenario('periodo preservado acompanha snapshot no funil e reagendamento explici
  assert.equal(newWrites.length,leadEditPaths('qa3').length+1);
  assert.equal(writes.length+1,receivedWrites.length);assert.equal(batches.length+1,receivedBatches.length);
 });
+
+
+async function lastContactFixture12(p){
+ await ownerFixture(p);
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({
+  'leads/qa1/data':'2026-11-29','leads/qa2/data':'2026-11-30','leads/qa3/data':'',
+  'leads/qa4/data':'2026-02-30','leads/qa5/data':null,'leads/qa6/data':'2026-11-29',
+  'leads/qa6/nome':'Ana QA','leads/qa7/data':'2026-12-01',
+  'leads/qa3/metadataQA':{origem:'fixture local acompanhamento'}
+ }).then(()=>done('ok'),e=>done(String(e)));`);
+ assert.equal(result,'ok');
+}
+const oldestContactIds12=['qa3','qa4','qa5','qa1','qa6','qa2','qa7'];
+scenario('ultimo contato ordena ausentes invalidos datas e empates sem mudar ordem padrao ou dados',async p=>{
+ await lastContactFixture12(p);const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'updated');
+ assert.deepEqual(await listedIds(p),['qa7','qa6','qa5','qa4','qa3','qa1','qa2']);
+ await p.select('#order-leads','antigo');assert.deepEqual(await listedIds(p),oldestContactIds12);
+ assert.equal(await queueText(p),'7 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 1 futuro · 4 sem agendamento');
+ assert.equal(await (await p.element('#clear-lead-filters')).isEnabled(),false);
+ await p.select('#order-leads','proximo');
+ assert.deepEqual(await listedIds(p),['qa1','qa3','qa2','qa6','qa4','qa5','qa7']);
+ await p.select('#order-leads','antigo');assert.deepEqual(await listedIds(p),oldestContactIds12);
+ await p.select('#order-leads','updated');assert.deepEqual(await listedIds(p),['qa7','qa6','qa5','qa4','qa3','qa1','qa2']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('ultimo contato combina filtros periodo e resumo e permanece ao limpar pelo teclado e voltar do funil',async p=>{
+ await lastContactFixture12(p);const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#order-leads','antigo');await p.select('#filter-owner','owner:Ana Equipe QA');
+ await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');await p.select('#filter-agenda','pendente');
+ assert.deepEqual(await listedIds(p),['qa3','qa1']);
+ assert.equal(await queueText(p),'2 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await contactPeriod(p,'2026-11-30','2026-12-01');await p.fill('#search','  CARLA  ');
+ assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await queueText(p),'1 de 7 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll(".kcard").length'),7);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'antigo');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),[]);await p.waitText('#tbody','Nenhum lead encontrado.');
+ await contactPeriod(p,'2026-12-01','2026-11-30');assert.equal(await queueText(p),'Período de próximo contato inválido.');
+ await (await p.element('#clear-lead-filters')).sendKeys(Key.ENTER);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'antigo');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.deepEqual(await listedIds(p),oldestContactIds12);
+ assert.deepEqual(await p.driver.executeScript('return ["search","filter-status","filter-seg","filter-owner","filter-agenda","filter-contact-from","filter-contact-until"].map(id=>document.getElementById(id).value)'),['','','','','','','']);
+ assert.equal(await p.driver.executeScript('return document.getElementById("contact-period-error").hidden'),true);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('ultimo contato acompanha snapshot e contato explicito com cancelamento falha espera e preservacao da agenda',async p=>{
+ await lastContactFixture12(p);await p.select('#order-leads','antigo');
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];window.firebase.database().ref().update({'leads/qa7/data':'2026-11-28'}).then(()=>done('ok'),e=>done(String(e)));`);assert.equal(result,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p),receivedOrder=['qa3','qa4','qa5','qa7','qa1','qa6','qa2'];
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'antigo');assert.deepEqual(await listedIds(p),receivedOrder);
+ await p.click('[data-contact-id="qa3"]');const dialog=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await dialog.getText(),/foi realizado hoje/);await dialog.dismiss();
+ assert.deepEqual(await listedIds(p),receivedOrder);assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ await p.driver.executeScript('window.__qaFailNextActivityWrite=true');
+ await p.click('[data-contact-id="qa3"]');await p.alert(/próximo agendamento será mantido/);await p.alert(/Não foi possível registrar o contato/);
+ await p.driver.wait(async()=>await (await p.element('[data-contact-id="qa3"]')).isEnabled(),10000);
+ assert.deepEqual(await listedIds(p),receivedOrder);assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.driver.executeScript('window.__qaHoldNextLeadWrite=true');
+ try{
+  await p.click('[data-contact-id="qa3"]');await p.alert(/próximo agendamento será mantido/);await p.waitText('[data-contact-id="qa3"]','Registrando...');
+  assert.equal(await (await p.element('[data-contact-id="qa3"]')).isEnabled(),false);
+  assert.deepEqual(await listedIds(p),receivedOrder);assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);
+ }finally{await p.driver.executeScript('window.__qaReleaseLeadWrite?.()');}
+ await waitContactRecorded(p,'qa3','2026-11-30');
+ assert.deepEqual(await listedIds(p),['qa4','qa5','qa7','qa1','qa6','qa2','qa3']);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'antigo');
+ const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa3,{...before.leads.qa3,data:'2026-11-30',updatedAt:Date.parse('2026-11-30T15:00:00Z')});
+ for(const [id,lead]of Object.entries(before.leads))if(id!=='qa3')assert.deepEqual(saved.leads[id],lead);
+ assert.deepEqual(Object.fromEntries(Object.entries(saved.activity).filter(([id])=>Object.hasOwn(before.activity,id))),before.activity);
+ const added=Object.keys(saved.activity).filter(id=>!Object.hasOwn(before.activity,id));assert.equal(added.length,1);
+ assert.match(saved.activity[added[0]].action,/registrou contato realizado hoje.*Carla QA/);
+ const newBatches=(await atomicBatches(p)).slice(batches.length);assert.equal(newBatches.length,1);
+ assert.deepEqual(Object.keys(newBatches[0]).sort(),['leads/qa3/data','leads/qa3/updatedAt','activity/'+added[0]].sort());
+ assert.deepEqual(newBatches[0],{'leads/qa3/data':'2026-11-30','leads/qa3/updatedAt':Date.parse('2026-11-30T15:00:00Z'),['activity/'+added[0]]:saved.activity[added[0]]});
+ assert.equal((await crmWrites(p)).length,writes.length+3);
+ assert.equal(await queueText(p),'7 de 7 leads nesta consulta · 1 atrasado · 1 para hoje · 1 futuro · 4 sem agendamento');
+});
