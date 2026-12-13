@@ -808,6 +808,7 @@ function switchTab(t) {
   ['leads','kanban','atividade','estrategia'].forEach(id=>document.getElementById('tab-'+id).style.display=id===t?'block':'none');
   if(t==='kanban')renderKanban();
   if(t==='leads')renderTable();
+  window.scrollTo(0,0);
 }
 
 document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});

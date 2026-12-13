@@ -1459,11 +1459,11 @@ scenario('abas continuam clicaveis abaixo do cabecalho fixo apos rolar e modal p
    const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
    return {scrolled:window.scrollY>0,top:r.top,headerBottom:topbar.bottom,clickable:button===hit||button.contains(hit)};`);
   assert.equal(layout.scrolled,true);assert.equal(layout.clickable,true);assert.ok(layout.top>=layout.headerBottom,'aba não fica sob o cabeçalho');
-  await p.click('button[onclick="switchTab(\'kanban\')"]');assert.equal(await p.driver.executeScript('return document.querySelectorAll(".kcard").length'),7);
+  await p.click('button[onclick="switchTab(\'kanban\')"]');assert.equal(await p.driver.executeScript('return window.scrollY'),0);assert.equal(await p.driver.executeScript('return document.querySelectorAll(".kcard").length'),7);
   await p.click('.kcard[onclick="openModal(\'qa1\')"]');
   assert.equal(await p.driver.executeScript(`const r=document.querySelector('.nav-tab').getBoundingClientRect();return !!document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('#modal-overlay');`),true,'modal cobre as abas');
   await p.click('#modal-overlay button[onclick="closeModal()"]');
-  await p.click('button[onclick="switchTab(\'leads\')"]');assert.equal((await listedIds(p)).length,7);
+  await p.click('button[onclick="switchTab(\'leads\')"]');assert.equal(await p.driver.executeScript('return window.scrollY'),0);assert.equal((await listedIds(p)).length,7);
  }
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
 });
