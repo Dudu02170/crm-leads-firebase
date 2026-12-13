@@ -52,3 +52,5 @@ A ordem **Último contato mais antigo (sem data válida primeiro)** ajuda a revi
 
 
 O filtro **Último contato** permite consultar **Parados há mais de 7 dias** (oito dias ou mais pelo calendário local) ou **Sem data válida de último contato**. Inclui todos os status e combina com os demais critérios, agenda e período; datas futuras não contam como paradas. Sem data válida indica informação ausente/inválida, não comprova ausência de contato. Limpar filtros preserva a ordem. Registrar um contato com sucesso retira o lead da consulta de parados; consultar não grava nem envia mensagens.
+
+As abas de navegação permanecem visíveis logo abaixo do cabeçalho durante a rolagem, permitindo voltar entre tabela e funil após fechar o editor. O modal continua acima das abas.
