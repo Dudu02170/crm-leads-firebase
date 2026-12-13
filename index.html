@@ -234,6 +234,11 @@
         </select>
         <label>Próximo contato de <input type="date" id="filter-contact-from" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
         <label>Até <input type="date" id="filter-contact-until" aria-label="Próximo contato até" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
+        <select id="filter-last-contact" aria-label="Filtrar último contato" aria-describedby="last-contact-help" onchange="renderTable()">
+          <option value="">Todos os últimos contatos</option>
+          <option value="antigo">Parados há mais de 7 dias</option>
+          <option value="sem">Sem data válida de último contato</option>
+        </select>
         <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
           <option value="updated">Atualizados recentemente</option>
           <option value="proximo">Próximo contato (mais antigo primeiro)</option>
@@ -243,6 +248,7 @@
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
       </div>
       <p id="contact-period-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Limites inclusivos do próximo contato, combinados com a agenda e os outros filtros. Sem datas, mantém todos os agendamentos da consulta.</p>
+      <p id="last-contact-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Último contato: mais de 7 dias completos pelo calendário local, incluindo todos os status. Sem data válida indica informação ausente ou inválida, não comprova ausência de contato.</p>
       <p id="contact-period-error" role="alert" hidden style="color:var(--red-text);margin:0 0 8px"></p>
       <p id="queue-summary" role="status" aria-live="polite" style="font-size:13px;color:var(--text2);margin:0 0 12px"></p>
       <div class="table-wrap">
@@ -475,6 +481,7 @@ function getFiltered() {
   const fg=(document.getElementById('filter-seg')||{}).value||'';
   const agenda=document.getElementById('filter-agenda').value;
   const owner=document.getElementById('filter-owner').value;
+  const lastContact=document.getElementById('filter-last-contact').value;
   const today=todayLocalISO(),weekEnd=agenda==='semana'?nextContactWeekEnd(today):'';
   const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
   if(from&&until&&from>until)return [];
@@ -485,6 +492,8 @@ function getFiltered() {
     const assigned=leadOwner(l);
     if(owner==='none'&&assigned)return false;
     if(owner.startsWith('owner:')&&assigned!==owner.slice(6))return false;
+    if(lastContact==='sem'&&validContactDate(l.data))return false;
+    if(lastContact==='antigo'&&(daysSince(l.data)===null||daysSince(l.data)<=7))return false;
     const scheduled=validContactDate(l.proximoContato);
     if((from||until)&&(!scheduled||(from&&l.proximoContato<from)||(until&&l.proximoContato>until)))return false;
     if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
@@ -557,7 +566,7 @@ function compareLastContact(a,b) {
   return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
 }
 
-const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until'];
+const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until','filter-last-contact'];
 function clearLeadFilters() {
   LEAD_FILTER_IDS.forEach(id=>document.getElementById(id).value='');
   renderTable();

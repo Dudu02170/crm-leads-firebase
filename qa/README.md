@@ -91,3 +91,7 @@ Três Selenium novos, 63 previstos com os 60 anteriores intactos: datas inclusiv
 
 ## Ordenação pelo último contato
 Três Selenium novos (66 previstos, 63 anteriores intactos) cobrem datas ausentes/impossíveis primeiro, datas válidas crescentes e desempates estáveis; ordens existentes, filtros/período/resumo/limpeza pelo teclado e retorno do funil; snapshot fictício e contato explícito com cancelamento/falha/espera/sucesso, preservando agenda e dados completos. Comparador real isolado validado localmente para ordem, imutabilidade, ano e bissexto; não constitui navegador. Sintaxe app/specs aprovada. Resultado/logs integrais no Actions/PR #2. Firebase em memória; sem integração real, mensagens externas, Java/backend, migração ou dependências novas. Critérios e limites em CONTINUITY.md.
+
+
+## Filtro de último contato
+Três Selenium novos, 69 previstos com os 66 anteriores literalmente intactos: dia local quando UTC já virou, limite sete/oito dias, futuros/ausentes/impossíveis, todos os status, ordens, interseção completa/período/resumo/vazio/funil e limpeza pelo teclado; snapshot fictício e contato explícito com cancelamento/falha/espera/sucesso e preservação de agenda/estado/escritas/lotes completos. Sintaxe e sete consultas da função real com DOM mínimo aprovadas localmente, incluindo virada de ano e bissexto; não constituem navegador. Conferir resultado/logs integrais no Actions/PR #2. Firebase em memória, sem integração real, backend Java existente, serviços/dependências novas ou envio externo. Critérios e limites em CONTINUITY.md.
