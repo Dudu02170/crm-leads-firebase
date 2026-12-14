@@ -1467,3 +1467,84 @@ scenario('abas continuam clicaveis abaixo do cabecalho fixo apos rolar e modal p
  }
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
 });
+
+async function checkPendingEditor13(p){
+ const selector='button[onclick="openModal(\'qa1\')"]';
+ assert.equal(await (await p.element(selector)).isEnabled(),false);
+ await p.driver.executeScript('document.querySelector(arguments[0]).dispatchEvent(new Event("click",{bubbles:true}))',selector);
+ assert.equal(await p.driver.executeScript('return document.getElementById("modal-overlay").classList.contains("open")'),false);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ await p.click('.kcard[onclick="openModal(\'qa1\')"]');
+ assert.equal(await p.driver.executeScript('return document.getElementById("modal-overlay").classList.contains("open")'),false);
+ await p.click('.kcard[onclick="openModal(\'qa2\')"]');
+ assert.equal(await (await p.element('#f-nome')).getAttribute('value'),'Bruno QA','outro lead continua editavel');
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+}
+scenario('registro de contato pendente bloqueia editor na tabela e funil evitando formulario com data antiga',async p=>{
+ await login(p);const [,today,future]=await contactDates(p);await schedule(p,'qa1',future);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.driver.executeScript('window.__qaHoldNextLeadWrite=true');
+ try{
+  await (await contactButton(p)).click();await p.alert(/próximo agendamento será mantido/);await p.waitText('[data-contact-id="qa1"]','Registrando...');
+  await checkPendingEditor13(p);
+  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ }finally{await p.driver.executeScript('window.__qaReleaseLeadWrite?.()');}
+ await waitContactRecorded(p,'qa1',today);
+ const recorded=await crmState(p);
+ assert.deepEqual(recorded.leads.qa1,{...before.leads.qa1,data:today,updatedAt:recorded.leads.qa1.updatedAt});
+ assert.deepEqual(recorded.leads.qa2,before.leads.qa2);
+ assert.equal(Object.keys(recorded.activity).length,Object.keys(before.activity).length+1);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),today);
+ assert.equal(await (await p.element('#f-proximo')).getAttribute('value'),future);
+ await p.fill('#f-cidade','Cidade após contato QA');await saveModal(p);
+ const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa1,{...recorded.leads.qa1,cidade:'Cidade após contato QA',updatedAt:saved.leads.qa1.updatedAt});
+ assert.deepEqual(saved.leads.qa2,before.leads.qa2);
+ for(const [id,activity]of Object.entries(recorded.activity))assert.deepEqual(saved.activity[id],activity);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(recorded.activity).length+1);
+ const added=(await atomicBatches(p)).slice(batches.length);assert.equal(added.length,2);
+ const contactActivity=Object.keys(added[0]).find(k=>k.startsWith('activity/'));
+ assert.deepEqual(added[0],{'leads/qa1/data':today,'leads/qa1/updatedAt':recorded.leads.qa1.updatedAt,[contactActivity]:recorded.activity[contactActivity.slice(9)]});
+ assert.deepEqual(Object.keys(added[1]).filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa1').sort());
+ assert.equal(added[1]['leads/qa1/data'],today);
+ assert.equal((await crmWrites(p)).length,writes.length+3+leadEditPaths('qa1').length+1);
+});
+scenario('conclusao de agenda pendente bloqueia editor e recupera apos sucesso ou falha sem ressuscitar data',async p=>{
+ await login(p);const [past,today]=await contactDates(p);await recordDueContact(p,past);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.driver.executeScript('window.__qaHoldNextLeadWrite=true');
+ try{
+  await (await completionButton(p)).click();await p.alert(/contato realizado hoje será preservado/);await p.waitText('[data-complete-schedule-id="qa1"]','Concluindo...');
+  await checkPendingEditor13(p);
+  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ }finally{await p.driver.executeScript('window.__qaReleaseLeadWrite?.()');}
+ await waitScheduleCompleted(p);
+ const completed=await crmState(p);
+ assert.deepEqual(completed.leads.qa1,{...before.leads.qa1,proximoContato:'',updatedAt:completed.leads.qa1.updatedAt});
+ assert.deepEqual(completed.leads.qa2,before.leads.qa2);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),today);
+ assert.equal(await (await p.element('#f-proximo')).getAttribute('value'),'');
+ await p.fill('#f-cidade','Cidade após conclusão QA');await saveModal(p);
+ const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa1,{...completed.leads.qa1,cidade:'Cidade após conclusão QA',updatedAt:saved.leads.qa1.updatedAt});
+ assert.deepEqual(saved.leads.qa2,before.leads.qa2);
+ for(const [id,activity]of Object.entries(completed.activity))assert.deepEqual(saved.activity[id],activity);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(completed.activity).length+1);
+ const added=(await atomicBatches(p)).slice(batches.length);assert.equal(added.length,2);
+ const completeActivity=Object.keys(added[0]).find(k=>k.startsWith('activity/'));
+ assert.deepEqual(added[0],{'leads/qa1/proximoContato':'','leads/qa1/updatedAt':completed.leads.qa1.updatedAt,[completeActivity]:completed.activity[completeActivity.slice(9)]});
+ assert.deepEqual(Object.keys(added[1]).filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa1').sort());
+ assert.equal(added[1]['leads/qa1/proximoContato'],'');
+ assert.equal((await crmWrites(p)).length,writes.length+3+leadEditPaths('qa1').length+1);
+ await schedule(p,'qa1',past);const retryBefore=await crmState(p),retryWrites=await crmWrites(p),retryBatches=await atomicBatches(p);
+ await p.driver.executeScript('window.__qaFailNextActivityWrite=true');
+ await (await completionButton(p)).click();await p.alert(/contato realizado hoje será preservado/);await p.alert(/Não foi possível concluir o agendamento/);
+ await p.driver.wait(async()=>await (await p.element('button[onclick="openModal(\'qa1\')"]')).isEnabled(),10000);
+ assert.deepEqual(await crmState(p),retryBefore);assert.deepEqual(await crmWrites(p),retryWrites);assert.deepEqual(await atomicBatches(p),retryBatches);
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-proximo')).getAttribute('value'),past);
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+});

@@ -56,3 +56,6 @@ O filtro **Último contato** permite consultar **Parados há mais de 7 dias** (o
 As abas de navegação permanecem visíveis logo abaixo do cabeçalho durante a rolagem, permitindo voltar entre tabela e funil após fechar o editor. O modal continua acima das abas.
 
 Ao trocar de tela pelas abas, a visualização começa no topo para não deixar cartões ou o início da tabela escondidos sob o cabeçalho. Filtros e ordenação continuam preservados.
+
+
+Durante **Contato feito hoje** ou **Concluir agendamento**, o editor daquele lead fica temporariamente bloqueado na tabela e no funil. Ao terminar a operação, reabrir o editor usa os dados recebidos, evitando que um formulário aberto durante a espera reverta o contato ou recrie uma agenda concluída. Outros leads continuam disponíveis. O bloqueio vale nesta página; não coordena edições em outros clientes.

@@ -622,7 +622,7 @@ function renderTable() {
       <td class="last-contact">${escapeHTML(fmtDate(l.data))}</td>
       <td class="days-idle">${daysBadge(l.data)}</td>
       <td class="next-contact">${nextContactBadge(l.proximoContato)}</td>
-      <td><button class="btn btn-sm" onclick="openModal('${l.id}')" ${pendingDeletes.has(l.id)?'disabled':''}>Editar</button>
+      <td><button class="btn btn-sm" onclick="openModal('${l.id}')" ${pendingDeletes.has(l.id)||pendingContacts.has(l.id)||pendingSchedules.has(l.id)?'disabled':''} title="Editar após concluir as operações pendentes deste lead">Editar</button>
       <button class="btn btn-sm" data-contact-id="${l.id}" onclick="recordContact('${l.id}')" ${pendingContacts.has(l.id)||pendingDeletes.has(l.id)||l.data===todayLocalISO()?'disabled':''} title="${l.data===todayLocalISO()?'Contato já registrado hoje':'Registrar contato realizado sem alterar o próximo agendamento'}">${pendingContacts.has(l.id)?'Registrando...':'Contato feito hoje'}</button>
       ${canCompleteSchedule(l)?`<button class="btn btn-sm" data-complete-schedule-id="${l.id}" onclick="completeSchedule('${l.id}')" ${pendingSchedules.has(l.id)||pendingDeletes.has(l.id)?'disabled':''} title="Remover o agendamento de hoje ou atrasado após o contato realizado">${pendingSchedules.has(l.id)?'Concluindo...':'Concluir agendamento'}</button>`:''}
       <button class="btn btn-sm btn-danger" data-delete-id="${l.id}" onclick="deleteLead('${l.id}')" ${pendingDeletes.has(l.id)||pendingContacts.has(l.id)||pendingSchedules.has(l.id)?'disabled':''} aria-label="Remover lead">${pendingDeletes.has(l.id)?'Removendo...':'✕'}</button></td>
@@ -665,7 +665,7 @@ function renderActivity(items) {
 }
 
 function openModal(id=null) {
-  if(savingLead||pendingDeletes.has(id))return;
+  if(savingLead||pendingDeletes.has(id)||pendingContacts.has(id)||pendingSchedules.has(id))return;
   editingId=id;const l=id?(leads[id]||{}):{};
   document.getElementById('modal-title').textContent=id?'Editar lead':'Novo lead';
   document.getElementById('f-nome').value=l.nome||'';
@@ -823,3 +823,4 @@ window.addEventListener('load',()=>{
 </script>
 </body>
 </html>
+
