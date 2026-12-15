@@ -1548,3 +1548,64 @@ scenario('conclusao de agenda pendente bloqueia editor e recupera apos sucesso o
  assert.equal(await (await p.element('#f-proximo')).getAttribute('value'),past);
  await p.click('#modal-overlay button[onclick="closeModal()"]');
 });
+
+
+async function receivedLeadFixture15(p,completed=false){
+ await login(p);const [past,today,future]=await contactDates(p);
+ const patch={'leads/qa1/wa':'51999990000','leads/qa1/cidade':'Cidade original QA','leads/qa1/interesse':'Interesse QA',
+  'leads/qa1/notas':'Nota original QA','leads/qa1/data':completed?today:past,'leads/qa1/proximoContato':completed?past:future,
+  'leads/qa1/createdAt':10,'leads/qa1/metadataQA':{origem:'fixture isolada de edicao'}};
+ const result=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',patch);
+ assert.equal(result,'ok');return {past,today,future};
+}
+for(const fixture of [
+ {label:'contato recebido',completed:false,field:'data'},
+ {label:'agenda concluida recebida',completed:true,field:'proximoContato'}
+])scenario('editor antigo preserva '+fixture.label+' bloqueia sobrescrita e permite reabrir mantendo rascunho ate cancelar',async p=>{
+ const {today}=await receivedLeadFixture15(p,fixture.completed),initial=await crmState(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.fill('#f-cidade','Rascunho preservado QA');
+ // Snapshot controlado no adaptador em memória; não representa concorrência Firebase real.
+ const updates={['leads/qa1/'+fixture.field]:fixture.field==='data'?today:''};
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',updates),'ok');
+ const received=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ for(let attempt=0;attempt<2;attempt++){
+  await p.click('#save-lead-btn');await p.alert(/atualizado enquanto você editava.*rascunho foi mantido/);
+  assert.equal(await p.driver.executeScript('return document.getElementById("modal-overlay").classList.contains("open")'),true);
+  assert.equal(await (await p.element('#f-cidade')).getAttribute('value'),'Rascunho preservado QA');
+  assert.equal(await (await p.element('#f-data')).getAttribute('value'),initial.leads.qa1.data);
+  assert.equal(await (await p.element('#f-proximo')).getAttribute('value'),initial.leads.qa1.proximoContato);
+  assert.equal(await (await p.element('#save-lead-btn')).isEnabled(),true);
+  assert.deepEqual(await crmState(p),received);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ }
+ await p.click('#modal-overlay button[onclick="closeModal()"]');
+ await p.click('button[onclick="openModal(\'qa1\')"]');
+ assert.equal(await (await p.element('#f-data')).getAttribute('value'),received.leads.qa1.data);
+ assert.equal(await (await p.element('#f-proximo')).getAttribute('value'),received.leads.qa1.proximoContato);
+ await p.fill('#f-cidade','Rascunho preservado QA');await saveModal(p);
+ const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa1,{...received.leads.qa1,cidade:'Rascunho preservado QA',updatedAt:saved.leads.qa1.updatedAt});
+ assert.deepEqual(saved.leads.qa2,received.leads.qa2);
+ for(const [id,activity]of Object.entries(received.activity))assert.deepEqual(saved.activity[id],activity);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(received.activity).length+1);
+ const added=(await atomicBatches(p)).slice(batches.length);assert.equal(added.length,1);
+ assert.deepEqual(Object.keys(added[0]).filter(k=>k.startsWith('leads/')).sort(),leadEditPaths('qa1').sort());
+ assert.equal(added[0]['leads/qa1/'+fixture.field],received.leads.qa1[fixture.field]);
+ assert.equal((await crmWrites(p)).length,writes.length+leadEditPaths('qa1').length+1);
+});
+scenario('mudanca de responsavel metadados ou outro lead nao bloqueia edicao valida nem reenvia campos alheios',async p=>{
+ await receivedLeadFixture15(p);await p.click('button[onclick="openModal(\'qa1\')"]');
+ await p.fill('#f-cidade','Cidade sem conflito QA');
+ const updates={'leads/qa1/owner':'Equipe recebida QA','leads/qa1/metadataQA':{origem:'metadado recebido QA'},
+  'leads/qa1/updatedAt':123,'leads/qa2/cidade':'Outra cidade recebida QA'};
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',updates),'ok');
+ const received=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await saveModal(p);const saved=await crmState(p);
+ assert.deepEqual(saved.leads.qa1,{...received.leads.qa1,cidade:'Cidade sem conflito QA',updatedAt:saved.leads.qa1.updatedAt});
+ assert.deepEqual(saved.leads.qa2,received.leads.qa2);
+ assert.equal(Object.keys(saved.activity).length,Object.keys(received.activity).length+1);
+ const added=(await atomicBatches(p)).slice(batches.length);assert.equal(added.length,1);
+ assert.equal(Object.hasOwn(added[0],'leads/qa1/owner'),false);
+ assert.equal(Object.hasOwn(added[0],'leads/qa1/metadataQA'),false);
+ assert.equal(Object.hasOwn(added[0],'leads/qa1/createdAt'),false);
+ assert.equal((await crmWrites(p)).length,writes.length+leadEditPaths('qa1').length+1);
+});

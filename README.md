@@ -59,3 +59,6 @@ Ao trocar de tela pelas abas, a visualização começa no topo para não deixar 
 
 
 Durante **Contato feito hoje** ou **Concluir agendamento**, o editor daquele lead fica temporariamente bloqueado na tabela e no funil. Ao terminar a operação, reabrir o editor usa os dados recebidos, evitando que um formulário aberto durante a espera reverta o contato ou recrie uma agenda concluída. Outros leads continuam disponíveis. O bloqueio vale nesta página; não coordena edições em outros clientes.
+
+
+Se um campo editável do lead mudar nos dados recebidos enquanto o editor estiver aberto, salvar é bloqueado para evitar reenviar valores antigos. O rascunho fica disponível para consulta; cancele e reabra o lead para conferir os dados atuais antes de editar novamente. Mudanças apenas de responsável/metadados continuam preservadas. A verificação ocorre antes da gravação e não substitui controle transacional entre clientes.

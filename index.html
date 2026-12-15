@@ -368,7 +368,7 @@ const STATUS_LIST = ['Prospect','Primeiro contato','Em contato','Catálogo envia
 const STATUS_KEY = {'Prospect':'Prospect','Primeiro contato':'Primeiro','Em contato':'EmContato','Catálogo enviado':'Catalogo','Em fechamento':'EmFechamento','Fechado':'Fechado','Perdido':'Perdido'};
 
 let db, auth, currentUser, leadsRef, activityRef, presenceRef;
-let leads = {}, editingId = null, currentTab = 'leads';
+let leads = {}, editingId = null, editingVersion = null, currentTab = 'leads';
 let savingLead = false;
 const pendingContacts = new Set();
 const pendingSchedules = new Set();
@@ -664,9 +664,15 @@ function renderActivity(items) {
   el.innerHTML=items.map(a=>`<div class="activity-item"><span class="activity-who">${escapeHTML(a.who)}</span> ${activityHTML(a.action)}<span style="float:right;color:var(--text3)">${new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></div>`).join('');
 }
 
+function editableLeadVersion(lead) {
+  return JSON.stringify(['nome','ig','wa','seg','status','interesse','cidade','data','proximoContato','notas']
+    .map(key=>[key,Object.prototype.hasOwnProperty.call(lead,key),lead[key]]));
+}
+
 function openModal(id=null) {
   if(savingLead||pendingDeletes.has(id)||pendingContacts.has(id)||pendingSchedules.has(id))return;
   editingId=id;const l=id?(leads[id]||{}):{};
+  editingVersion=id?editableLeadVersion(l):null;
   document.getElementById('modal-title').textContent=id?'Editar lead':'Novo lead';
   document.getElementById('f-nome').value=l.nome||'';
   document.getElementById('f-ig').value=l.ig||'';
@@ -687,12 +693,16 @@ function openModal(id=null) {
   document.getElementById('f-notas').value=l.notas||'';
   document.getElementById('modal-overlay').classList.add('open');
 }
-function closeModal(force=false){if(savingLead&&!force)return;document.getElementById('modal-overlay').classList.remove('open');editingId=null;}
+function closeModal(force=false){if(savingLead&&!force)return;document.getElementById('modal-overlay').classList.remove('open');editingId=null;editingVersion=null;}
 
 async function saveLead() {
   if(savingLead)return;
   if(editingId&&!leads[editingId]){
     alert('Este lead foi removido e não está mais disponível. O rascunho foi mantido; cancele a edição para voltar à lista.');
+    return;
+  }
+  if(editingId&&editableLeadVersion(leads[editingId])!==editingVersion){
+    alert('Este lead foi atualizado enquanto você editava. O rascunho foi mantido. Cancele e reabra o lead para conferir os dados atuais antes de salvar.');
     return;
   }
   const nome=document.getElementById('f-nome').value.trim()||'Sem nome';
