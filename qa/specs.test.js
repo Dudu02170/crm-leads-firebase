@@ -1609,3 +1609,35 @@ scenario('mudanca de responsavel metadados ou outro lead nao bloqueia edicao val
  assert.equal(Object.hasOwn(added[0],'leads/qa1/createdAt'),false);
  assert.equal((await crmWrites(p)).length,writes.length+leadEditPaths('qa1').length+1);
 });
+
+
+scenario('busca por cidade mostra localidade literal combina status e preserva dados',async p=>{
+ await login(p);
+ const city='São José QA <b id="qa-city-mark">Centro</b>';
+ const prepared=await p.driver.executeAsyncScript(
+  'const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',
+  {'leads/qa1/cidade':city,'leads/qa2/cidade':'São José do Vale QA'});
+ assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ for(const query of ['  SAO JOSE  ','Sa\u0303o Jose\u0301']){
+  await p.fill('#search',query);
+  assert.deepEqual(await listedIds(p),['qa1','qa2']);
+  assert.equal(await p.text('#tbody .lead-city'),city);
+  assert.equal(await p.driver.executeScript('return document.getElementById("qa-city-mark")'),null);
+ }
+ await p.select('#filter-status','Fechado');
+ assert.deepEqual(await listedIds(p),['qa2']);
+ await p.waitText('#tbody .lead-city','São José do Vale QA');
+ await p.fill('#search','Centro');
+ assert.deepEqual(await listedIds(p),[]);
+ await p.waitText('#tbody','Nenhum lead encontrado.');
+ await p.select('#filter-status','Prospect');
+ assert.deepEqual(await listedIds(p),['qa1']);
+ await p.click('#clear-lead-filters');
+ assert.deepEqual(await listedIds(p),['qa1','qa2']);
+ await p.fill('#search','@bruno.qa');
+ assert.deepEqual(await listedIds(p),['qa2']);
+ assert.deepEqual(await crmState(p),before);
+ assert.deepEqual(await crmWrites(p),writes);
+ assert.deepEqual(await atomicBatches(p),batches);
+});

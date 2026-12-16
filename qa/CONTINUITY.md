@@ -218,3 +218,10 @@ Correção: ao abrir edição, guarda a versão dos dez campos que o formulário
 Aceitação: três Selenium novos, 75 previstos, preservando os 72 anteriores literalmente: snapshots controlados de contato/agenda com editor aberto, recusa repetida mantendo rascunho e estado/escritas/lotes completos, cancelamento/reabertura e salvamento correto; responsável/metadados/outro lead atualizados não bloqueiam edição válida e são preservados. Sonda local reproduziu dois fluxos anteriores e protegeu ambos após a correção, cobriu os dez campos e duas edições válidas; sintaxe inline/specs aprovada. Resultado integral e logs no Actions/PR #2.
 
 Limites: verifica mudanças já recebidas antes de iniciar a gravação; não é transação condicional nem protege atualização ocorrida depois da verificação ou durante o pedido. Não mescla rascunho automaticamente; conflito persiste até cancelar/reabrir. Chrome real com Firebase em memória, sem SDK/regras/autenticação/durabilidade/concorrência ou eventos otimistas Firebase reais. Sem backend Java compatível, migração, dados reais, serviço/dependência nova ou contato externo. Branch feat/proximo-contato → qa/test-automation, dependente do PR #1 aberto e fora da main; sem merge/force-push.
+
+
+## Busca por cidade na tabela de leads (16/12/2026)
+
+Buscar pelo nome da cidade facilita a triagem regional. A tabela mostra a cidade junto ao nome quando há texto preenchido. A busca usa a mesma normalização de acentos, caixa e espaços e combina com os filtros atuais.
+
+Aceitação — parcelas de cidade encontram os leads esperados, a combinação com status continua válida, nomes e Instagram continuam pesquisáveis e a cidade aparece como texto literal. Consultar e limpar filtros preservam leads, atividade e gravações. Um cenário Selenium novo cobre o fluxo no Chrome com Firebase em memória.
