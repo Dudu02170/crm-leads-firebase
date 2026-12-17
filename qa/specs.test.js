@@ -1641,3 +1641,30 @@ scenario('busca por cidade mostra localidade literal combina status e preserva d
  assert.deepEqual(await crmWrites(p),writes);
  assert.deepEqual(await atomicBatches(p),batches);
 });
+
+
+scenario('datas legadas invalidas nao quebram a tabela nem aparecem como contatos validos',async p=>{
+ await lastContactFilterFixture13(p);
+ const read=()=>p.driver.executeScript(`return Object.fromEntries([...document.querySelectorAll('#tbody [data-contact-id]')].map(button=>{
+  const row=button.closest('tr');
+  return [button.dataset.contactId,[row.querySelector('.last-contact').textContent,row.querySelector('.days-idle').textContent]];
+ }));`);
+ assert.deepEqual((await read()).qa4,['—','—']);
+ const prepared=await p.driver.executeAsyncScript(
+  'const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',
+  {'leads/qa3/data':'data legada','leads/qa5/data':20261130});
+ assert.equal(prepared,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ const visible=await read();
+ assert.equal(Object.keys(visible).length,8);
+ for(const id of ['qa3','qa4','qa5'])assert.deepEqual(visible[id],['—','—']);
+ assert.deepEqual(visible.qa1,['22/11','8d']);
+ assert.deepEqual(visible.qa8,['30/11','0d']);
+ await p.select('#filter-last-contact','sem');
+ assert.deepEqual(await listedIds(p),['qa5','qa4','qa3']);
+ await p.click('#clear-lead-filters');
+ assert.deepEqual(await read(),visible);
+ assert.deepEqual(await crmState(p),before);
+ assert.deepEqual(await crmWrites(p),writes);
+ assert.deepEqual(await atomicBatches(p),batches);
+});

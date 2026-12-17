@@ -225,3 +225,10 @@ Limites: verifica mudanças já recebidas antes de iniciar a gravação; não é
 Buscar pelo nome da cidade facilita a triagem regional. A tabela mostra a cidade junto ao nome quando há texto preenchido. A busca usa a mesma normalização de acentos, caixa e espaços e combina com os filtros atuais.
 
 Aceitação — parcelas de cidade encontram os leads esperados, a combinação com status continua válida, nomes e Instagram continuam pesquisáveis e a cidade aparece como texto literal. Consultar e limpar filtros preservam leads, atividade e gravações. Um cenário Selenium novo cobre o fluxo no Chrome com Firebase em memória.
+
+
+## Último contato com data legada inválida (17/12/2026)
+
+A coluna de último contato usa a mesma validação do filtro e do indicador de dias. Texto malformado, dias impossíveis e valores de outros tipos aparecem como “—”. Datas válidas mantêm o formato dia/mês. Consultar, filtrar e limpar a busca preservam os dados armazenados.
+
+Aceitação — a tabela continua mostrando os demais leads após receber um valor numérico ou malformado, retorna esses registros em “Sem data válida” e mantém o CRM e a atividade sem gravações durante a consulta.

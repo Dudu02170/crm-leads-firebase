@@ -377,9 +377,13 @@ const pendingDeletes = new Set();
 
 function initials(n) { return (n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase().slice(0,2); }
 function avatarColor(n) { let h=0; for(let c of (n||'?')) h+=c.charCodeAt(0); return AVATAR_COLORS[h%AVATAR_COLORS.length]; }
-function fmtDate(d) { if(!d) return '—'; const[y,m,dd]=d.split('-'); return `${dd}/${m}`; }
+function fmtDate(value) {
+  if(!validContactDate(value))return '—';
+  const [,month,day]=value.split('-');
+  return `${day}/${month}`;
+}
 function validContactDate(value) {
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
   const date=new Date(value+'T00:00:00Z');
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 }
