@@ -1668,3 +1668,27 @@ scenario('datas legadas invalidas nao quebram a tabela nem aparecem como contato
  assert.deepEqual(await crmWrites(p),writes);
  assert.deepEqual(await atomicBatches(p),batches);
 });
+
+
+scenario('CRM identifica ultimo contato futuro pelo dia local sem regravar os leads',async p=>{
+ await lastContactFilterFixture13(p,'2026-12-01T01:30:00Z');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.deepEqual(await idleFor(p,'qa7'),{text:'Data futura',cls:'days-badge days-warn'});
+ assert.deepEqual(await idleFor(p,'qa8'),{text:'0d',cls:'days-badge days-ok'});
+ await p.select('#filter-last-contact','futuro');
+ assert.deepEqual(await listedIds(p),['qa7']);
+ assert.match(await queueText(p),/^1 de 8 leads nesta consulta/);
+ await p.select('#filter-owner','none');
+ assert.deepEqual(await listedIds(p),['qa7']);
+ await p.select('#filter-status','Fechado');
+ assert.deepEqual(await listedIds(p),[]);
+ await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#filter-last-contact')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.equal((await listedIds(p)).length,8);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ await p.waitText('.kcard[onclick="openModal(\'qa7\')"]','Data futura');
+ assert.deepEqual(await crmState(p),before);
+ assert.deepEqual(await crmWrites(p),writes);
+ assert.deepEqual(await atomicBatches(p),batches);
+});

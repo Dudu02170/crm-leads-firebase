@@ -232,3 +232,8 @@ Aceitação — parcelas de cidade encontram os leads esperados, a combinação 
 A coluna de último contato usa a mesma validação do filtro e do indicador de dias. Texto malformado, dias impossíveis e valores de outros tipos aparecem como “—”. Datas válidas mantêm o formato dia/mês. Consultar, filtrar e limpar a busca preservam os dados armazenados.
 
 Aceitação — a tabela continua mostrando os demais leads após receber um valor numérico ou malformado, retorna esses registros em “Sem data válida” e mantém o CRM e a atividade sem gravações durante a consulta.
+
+
+## Último contato com data futura (18/12/2026)
+
+A tabela e o funil sinalizam como “Data futura” um último contato posterior ao dia local. É possível filtrar esses registros junto com responsável, status e o restante da consulta. Datas inválidas permanecem na consulta “Sem data válida”. Consultar e limpar o filtro preservam as datas registradas e não geram gravações.

@@ -239,6 +239,7 @@
           <option value="">Todos os últimos contatos</option>
           <option value="antigo">Parados há mais de 7 dias</option>
           <option value="sem">Sem data válida de último contato</option>
+          <option value="futuro">Último contato com data futura</option>
         </select>
         <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
           <option value="updated">Atualizados recentemente</option>
@@ -249,7 +250,7 @@
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
       </div>
       <p id="contact-period-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Limites inclusivos do próximo contato, combinados com a agenda e os outros filtros. Sem datas, mantém todos os agendamentos da consulta.</p>
-      <p id="last-contact-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Último contato: mais de 7 dias completos pelo calendário local, incluindo todos os status. Sem data válida indica informação ausente ou inválida, não comprova ausência de contato.</p>
+      <p id="last-contact-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Último contato: mais de 7 dias completos pelo calendário local, incluindo todos os status. Sem data válida indica informação ausente ou inválida, não comprova ausência de contato. Data futura indica um último contato posterior a hoje.</p>
       <p id="contact-period-error" role="alert" hidden style="color:var(--red-text);margin:0 0 8px"></p>
       <p id="queue-summary" role="status" aria-live="polite" style="font-size:13px;color:var(--text2);margin:0 0 12px"></p>
       <div class="table-wrap">
@@ -412,6 +413,7 @@ function daysSince(d) {
 function daysBadge(d) {
   const n = daysSince(d);
   if(n===null) return '—';
+  if(n<0) return '<span class="days-badge days-warn">Data futura</span>';
   const cls = n<=3?'days-ok':n<=7?'days-warn':'days-late';
   return `<span class="days-badge ${cls}">${n}d</span>`;
 }
@@ -499,6 +501,7 @@ function getFiltered() {
     if(owner.startsWith('owner:')&&assigned!==owner.slice(6))return false;
     if(lastContact==='sem'&&validContactDate(l.data))return false;
     if(lastContact==='antigo'&&(daysSince(l.data)===null||daysSince(l.data)<=7))return false;
+    if(lastContact==='futuro'&&(!validContactDate(l.data)||l.data<=today))return false;
     const scheduled=validContactDate(l.proximoContato);
     if((from||until)&&(!scheduled||(from&&l.proximoContato<from)||(until&&l.proximoContato>until)))return false;
     if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
@@ -648,7 +651,7 @@ function renderKanban() {
       <div class="kol-header"><span>${s}</span><span>${sl.length}</span></div>
       ${sl.length?sl.map(l=>{
         const igH=igUrl(l.ig);const d=daysSince(l.data);
-        const dc=d===null?'':d<=3?'var(--green-text)':d<=7?'var(--amber-text)':'var(--red-mid)';
+        const dc=d===null?'':d<0?'var(--amber-text)':d<=3?'var(--green-text)':d<=7?'var(--amber-text)':'var(--red-mid)';
         return`<div class="kcard" onclick="openModal('${l.id}')">
           <div class="kcard-name">${escapeHTML(l.nome||'—')}</div>
           <div class="kcard-seg">${escapeHTML(l.seg||'')}</div>
@@ -657,7 +660,7 @@ function renderKanban() {
           ${validContactDate(l.proximoContato)?`<div class="kcard-next">Próximo contato: ${nextContactBadge(l.proximoContato)}</div>`:''}
           <div class="kcard-footer">
             ${igH?`<a class="kcard-ig" href="${escapeHTML(igH)}" target="_blank" onclick="event.stopPropagation()">${escapeHTML(l.ig)}</a>`:'<span></span>'}
-            ${d!==null?`<span style="font-size:10px;color:${dc};font-weight:500">${d}d</span>`:''}
+            ${d!==null?`<span style="font-size:10px;color:${dc};font-weight:500">${d<0?'Data futura':d+'d'}</span>`:''}
           </div>
         </div>`;
       }).join(''):'<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0">Nenhum</div>'}
