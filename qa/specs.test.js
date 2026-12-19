@@ -1692,3 +1692,23 @@ scenario('CRM identifica ultimo contato futuro pelo dia local sem regravar os le
  assert.deepEqual(await crmWrites(p),writes);
  assert.deepEqual(await atomicBatches(p),batches);
 });
+
+
+scenario('filtro de ultimo contato recente inclui hoje e sete dias atras pelo calendario local',async p=>{
+ await lastContactFilterFixture13(p,'2026-12-01T01:30:00Z');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#filter-last-contact','recente');
+ assert.deepEqual(await listedIds(p),['qa8','qa6']);
+ assert.match(await queueText(p),/^2 de 8 leads nesta consulta/);
+ await p.fill('#search','Iara');assert.deepEqual(await listedIds(p),['qa8']);
+ await p.fill('#search','Hugo');assert.deepEqual(await listedIds(p),[]);
+ await p.fill('#search','');await p.select('#filter-last-contact','antigo');
+ assert.deepEqual(await listedIds(p),['qa1','qa2']);
+ await p.select('#filter-last-contact','recente');await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#filter-last-contact')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),before);
+ assert.deepEqual(await crmWrites(p),writes);
+ assert.deepEqual(await atomicBatches(p),batches);
+});

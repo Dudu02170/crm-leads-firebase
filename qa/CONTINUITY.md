@@ -237,3 +237,8 @@ Aceitação — a tabela continua mostrando os demais leads após receber um val
 ## Último contato com data futura (18/12/2026)
 
 A tabela e o funil sinalizam como “Data futura” um último contato posterior ao dia local. É possível filtrar esses registros junto com responsável, status e o restante da consulta. Datas inválidas permanecem na consulta “Sem data válida”. Consultar e limpar o filtro preservam as datas registradas e não geram gravações.
+
+
+## Filtrar últimos contatos recentes (19/12/2026)
+
+A faixa recente vai de hoje até sete dias atrás pelo calendário local, com os limites inclusivos. Datas futuras, inválidas e mais antigas ficam fora. O filtro combina com a consulta atual e preserva todos os registros.
