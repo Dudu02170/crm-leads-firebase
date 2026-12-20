@@ -1712,3 +1712,26 @@ scenario('filtro de ultimo contato recente inclui hoje e sete dias atras pelo ca
  assert.deepEqual(await crmWrites(p),writes);
  assert.deepEqual(await atomicBatches(p),batches);
 });
+
+
+scenario('ordena ultimos contatos do mais recente valido e combina filtros sem gravar',async p=>{
+ await lastContactFilterFixture13(p,'2026-12-01T01:30:00Z');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#order-leads','recente');
+ const all=await listedIds(p);
+ assert.deepEqual(all.slice(0,4),['qa8','qa6','qa1','qa2']);
+ assert.deepEqual(all.slice(4).sort(),['qa3','qa4','qa5','qa7']);
+ assert.deepEqual(await idleFor(p,'qa7'),{text:'Data futura',cls:'days-badge days-warn'});
+ await p.select('#filter-last-contact','recente');
+ assert.deepEqual(await listedIds(p),['qa8','qa6']);
+ await p.fill('#search','Iara');
+ assert.deepEqual(await listedIds(p),['qa8']);
+ await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'recente');
+ assert.deepEqual(await listedIds(p),all);
+ await p.select('#order-leads','antigo');
+ assert.deepEqual(await listedIds(p),['qa3','qa4','qa5','qa2','qa1','qa6','qa8','qa7']);
+ assert.deepEqual(await crmState(p),before);
+ assert.deepEqual(await crmWrites(p),writes);
+ assert.deepEqual(await atomicBatches(p),batches);
+});
