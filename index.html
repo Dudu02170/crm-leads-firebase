@@ -210,7 +210,7 @@
     <div id="tab-leads">
       <div class="stats-grid" id="stats-grid"></div>
       <div class="toolbar">
-        <input type="text" id="search" placeholder="Buscar nome, @handle, segmento ou cidade" aria-label="Buscar nome, Instagram, segmento ou cidade" oninput="renderTable()">
+        <input type="text" id="search" placeholder="Buscar nome, @handle, cidade ou telefone" aria-label="Buscar nome, Instagram, segmento, cidade ou telefone de WhatsApp" oninput="renderTable()">
         <select id="filter-status" onchange="renderTable()">
           <option value="">Todos os status</option>
           <option>Prospect</option><option>Primeiro contato</option>
@@ -432,7 +432,8 @@ function activityHTML(value) {
   return render(template.content.childNodes);
 }
 function igUrl(h) { if(!h) return null; const s=h.replace('@','').trim(); return s?`https://instagram.com/${s}`:null; }
-function waUrl(w) { if(!w) return null; const n=w.replace(/\D/g,''); return n?`https://wa.me/${n}`:null; }
+function leadPhoneDigits(value) { return typeof value==='string'?value.replace(/\D/g,''):''; }
+function waUrl(w) { const n=leadPhoneDigits(w); return n?`https://wa.me/${n}`:null; }
 
 function switchAuthTab(t) {
   document.querySelectorAll('.auth-tab').forEach((b,i)=>b.classList.toggle('active',(i===0&&t==='login')||(i===1&&t==='register')));
@@ -486,6 +487,7 @@ function normalizeLeadSearch(value) {
 
 function getFiltered() {
   const q=normalizeLeadSearch(document.getElementById('search').value);
+  const phoneQuery=/^[+\d\s().-]+$/.test(q)?leadPhoneDigits(q):'';
   const fs=(document.getElementById('filter-status')||{}).value||'';
   const fg=(document.getElementById('filter-seg')||{}).value||'';
   const agenda=document.getElementById('filter-agenda').value;
@@ -495,7 +497,11 @@ function getFiltered() {
   const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
   if(from&&until&&from>until)return [];
   return Object.entries(leads).filter(([id,l])=>{
-    if(q&&![l.nome,l.ig,l.seg,typeof l.cidade==='string'?l.cidade:''].some(value=>normalizeLeadSearch(value).includes(q)))return false;
+    if(q){
+      const textMatch=[l.nome,l.ig,l.seg,typeof l.cidade==='string'?l.cidade:''].some(value=>normalizeLeadSearch(value).includes(q));
+      const phoneMatch=phoneQuery.length>=3&&leadPhoneDigits(l.wa).includes(phoneQuery);
+      if(!textMatch&&!phoneMatch)return false;
+    }
     if(fs&&l.status!==fs)return false;
     if(fg&&l.seg!==fg)return false;
     const assigned=leadOwner(l);

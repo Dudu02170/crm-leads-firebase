@@ -1735,3 +1735,25 @@ scenario('ordena ultimos contatos do mais recente valido e combina filtros sem g
  assert.deepEqual(await crmWrites(p),writes);
  assert.deepEqual(await atomicBatches(p),batches);
 });
+
+
+scenario('busca leads por telefone de WhatsApp com ou sem formatacao e sem gravar',async p=>{
+ await lastContactFilterFixture13(p);
+ const changed=await p.driver.executeAsyncScript(
+  'const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',
+  {'leads/qa1/wa':'+55 (51) 9876-1000','leads/qa2/wa':'555198762000','leads/qa3/wa':555198763000});
+ assert.equal(changed,'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.fill('#search','(51) 9876');
+ assert.deepEqual((await listedIds(p)).sort(),['qa1','qa2']);
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.select('#filter-status','');
+ await p.fill('#search','98761000');assert.deepEqual(await listedIds(p),['qa1']);
+ await p.fill('#search','+55 (51) 9876-2000');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.fill('#search','12');assert.deepEqual(await listedIds(p),[]);
+ await p.fill('#search','telefone 9876');assert.deepEqual(await listedIds(p),[]);
+ await p.fill('#search','@bruno.qa');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),before);
+ assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
