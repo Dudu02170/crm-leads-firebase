@@ -1757,3 +1757,20 @@ scenario('busca leads por telefone de WhatsApp com ou sem formatacao e sem grava
  assert.deepEqual(await crmState(p),before);
  assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
 });
+
+
+scenario('agenda de amanha usa calendario local na virada de ano e combina filtros sem gravar',async p=>{
+ await fixedCalendar(p,'America/Sao_Paulo','2027-01-01T01:30:00Z');await login(p,'/?qaOwners=mixed');
+ await nextWeekFixture(p,['2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-01','2027-02-30',null]);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#filter-agenda','amanha');
+ assert.deepEqual((await listedIds(p)).sort(),['qa3','qa5']);
+ assert.equal(await queueText(p),'2 de 7 leads nesta consulta · 0 atrasados · 0 para hoje · 2 futuros · 0 sem agendamento');
+ await p.fill('#search','Carla');assert.deepEqual(await listedIds(p),['qa3']);
+ await contactPeriod(p,'2027-01-02','2027-01-02');assert.deepEqual(await listedIds(p),[]);
+ await contactPeriod(p,'2027-01-01','2027-01-01');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#filter-agenda')).getAttribute('value'),'');
+ assert.equal((await listedIds(p)).length,7);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});

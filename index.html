@@ -228,6 +228,7 @@
           <option value="">Todos os agendamentos</option>
           <option value="pendente">Hoje ou atrasados</option>
           <option value="hoje">Somente hoje</option>
+          <option value="amanha">Somente amanhã</option>
           <option value="atrasado">Somente atrasados</option>
           <option value="futuro">Futuros</option>
           <option value="semana">Próximos 7 dias (inclui hoje)</option>
@@ -395,9 +396,9 @@ function todayLocalISO() {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 // Aritmética de datas ISO; UTC é usado só para somar dias do calendário.
-function nextContactWeekEnd(today) {
+function offsetContactDate(today,days) {
   const date=new Date(today+'T00:00:00Z');
-  date.setUTCDate(date.getUTCDate()+6);
+  date.setUTCDate(date.getUTCDate()+days);
   return date.toISOString().slice(0,10);
 }
 function nextContactBadge(value) {
@@ -493,7 +494,8 @@ function getFiltered() {
   const agenda=document.getElementById('filter-agenda').value;
   const owner=document.getElementById('filter-owner').value;
   const lastContact=document.getElementById('filter-last-contact').value;
-  const today=todayLocalISO(),weekEnd=agenda==='semana'?nextContactWeekEnd(today):'';
+  const today=todayLocalISO(),weekEnd=agenda==='semana'?offsetContactDate(today,6):'';
+  const tomorrow=agenda==='amanha'?offsetContactDate(today,1):'';
   const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
   if(from&&until&&from>until)return [];
   return Object.entries(leads).filter(([id,l])=>{
@@ -517,6 +519,7 @@ function getFiltered() {
     if((from||until)&&(!scheduled||(from&&l.proximoContato<from)||(until&&l.proximoContato>until)))return false;
     if(agenda==='pendente'&&(!scheduled||l.proximoContato>today))return false;
     if(agenda==='hoje'&&(!scheduled||l.proximoContato!==today))return false;
+    if(agenda==='amanha'&&(!scheduled||l.proximoContato!==tomorrow))return false;
     if(agenda==='atrasado'&&(!scheduled||l.proximoContato>=today))return false;
     if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
     if(agenda==='semana'&&(!scheduled||l.proximoContato<today||l.proximoContato>weekEnd))return false;
