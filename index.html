@@ -245,6 +245,7 @@
         </select>
         <select id="order-leads" aria-label="Ordenar leads" onchange="renderTable()">
           <option value="updated">Atualizados recentemente</option>
+          <option value="nome">Nome (A–Z)</option>
           <option value="proximo">Próximo contato (mais antigo primeiro)</option>
           <option value="antigo">Último contato mais antigo (sem data válida primeiro)</option>
           <option value="recente">Último contato mais recente (válidos até hoje primeiro)</option>
@@ -574,6 +575,9 @@ function renderOwnerFilter() {
     ...owners.map(owner=>new Option('Responsável: '+owner,'owner:'+owner,false,'owner:'+owner===cur)));
 }
 
+function compareLeadNames(a,b) {
+  return String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR',{sensitivity:'base',numeric:true})||String(a.id).localeCompare(String(b.id));
+}
 function compareNextContact(a,b) {
   const scheduledA=validContactDate(a.proximoContato),scheduledB=validContactDate(b.proximoContato);
   if(scheduledA!==scheduledB)return scheduledA?-1:1;
@@ -618,6 +622,7 @@ function renderTable() {
   const fl=getFiltered();
   if(order==='antigo'||order==='recente')fl.sort((a,b)=>compareLastContact(a,b,today));
   else if(order==='proximo')fl.sort(compareNextContact);
+  else if(order==='nome')fl.sort(compareLeadNames);
   else fl.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   const tb=document.getElementById('tbody');if(!tb)return;
   renderQueueSummary(fl);

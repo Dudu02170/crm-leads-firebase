@@ -1774,3 +1774,17 @@ scenario('agenda de amanha usa calendario local na virada de ano e combina filtr
  assert.equal((await listedIds(p)).length,7);
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
 });
+
+scenario('ordena nomes de leads com acentos numeros e empate e combina consulta sem gravar',async p=>{
+ await lastContactFilterFixture13(p);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',{'leads/qa1/nome':'Álvaro QA 10','leads/qa2/nome':'alvaro QA 2','leads/qa3/nome':'Alvaro QA 2'}),'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#order-leads','nome');await p.fill('#search','alvaro');
+ assert.deepEqual(await listedIds(p),['qa2','qa3','qa1']);
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.select('#filter-status','');assert.deepEqual(await listedIds(p),['qa2','qa3','qa1']);
+ await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'nome');
+ assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
