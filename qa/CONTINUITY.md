@@ -242,3 +242,9 @@ A tabela e o funil sinalizam como “Data futura” um último contato posterior
 ## Filtrar últimos contatos recentes (19/12/2026)
 
 A faixa recente vai de hoje até sete dias atrás pelo calendário local, com os limites inclusivos. Datas futuras, inválidas e mais antigas ficam fora. O filtro combina com a consulta atual e preserva todos os registros.
+
+
+## Instagram legado com tipo incompatível — 24/12/2026
+Reconfirmado em igUrl real: número, booleano, array e objeto geram TypeError em replace, interrompendo tabela/funil. A verificação de duplicatas também chamava replace nesses valores ao salvar outro lead. Agora somente strings participam da criação do link e da comparação de handles. Textos válidos mantêm o comportamento anterior; valores incompatíveis não são convertidos em identidade nem regravados por consultar.
+
+Aceitação: dois Selenium novos verificam tabela, funil, filtros, link textual preservado, ausência de gravações durante consultas, duplicata textual ainda recusada, cadastro/edição de outro lead com lotes/atividades esperados e valores legados intactos. Os 83 testes anteriores permanecem. UI real no Chrome com Firebase em memória; não valida SDK/regras/concorrência reais ou existência de perfil Instagram. Não abre links nem envia contatos. Sem backend Java, nova dependência, migração ou dado real. Conferir regressão completa/logs no Actions/PR #2.

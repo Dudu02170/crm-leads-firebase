@@ -1788,3 +1788,55 @@ scenario('ordena nomes de leads com acentos numeros e empate e combina consulta 
  assert.equal((await listedIds(p)).length,8);
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
 });
+
+async function instagramTypeFixture24(p){
+ await login(p,'/?qaOwners=mixed');
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',{
+  'leads/qa1/ig':12345,'leads/qa2/ig':true,'leads/qa3/ig':['legado.qa'],
+  'leads/qa4/ig':{handle:'legado.qa'},'leads/qa5/ig':'@valido.qa','leads/qa6/ig':'','leads/qa7/ig':null
+ }),'ok');
+}
+scenario('instagram legado nao textual nao interrompe tabela funil ou filtros nem altera dados',async p=>{
+ await instagramTypeFixture24(p);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.equal((await listedIds(p)).length,7);
+ for(const id of ['qa1','qa2','qa3','qa4','qa6','qa7']){
+  assert.equal(await p.driver.executeScript('const row=document.querySelector("[data-contact-id="+JSON.stringify(arguments[0])+"]").closest("tr");return row.querySelectorAll("a.ig-link").length;',id),0);
+ }
+ const valid=await p.element('#tbody a.ig-link');
+ assert.equal(await valid.getText(),'@valido.qa');assert.equal(await valid.getAttribute('href'),'https://instagram.com/valido.qa');
+ await p.select('#filter-status','Fechado');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.fill('#search','Bruno');assert.deepEqual(await listedIds(p),['qa2']);
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,7);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#kanban .kcard").length'),7);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#kanban .kcard-ig").length'),1);
+ const link=await p.element('#kanban .kcard-ig');
+ assert.equal(await link.getText(),'@valido.qa');assert.equal(await link.getAttribute('href'),'https://instagram.com/valido.qa');
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal((await listedIds(p)).length,7);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+
+scenario('instagram legado nao textual nao bloqueia cadastro edicao ou duplicata textual valida',async p=>{
+ await instagramTypeFixture24(p);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.click('button[onclick="openModal()"]');
+ await p.fill('#f-nome','Novo Instagram QA');await p.fill('#f-ig','@VALIDO.QA');
+ await p.click('button[onclick="saveLead()"]');await p.alert(/Lead já cadastrado/);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.fill('#f-ig','@novo.instagram.qa');await p.click('button[onclick="saveLead()"]');await p.waitText('#tbody','Novo Instagram QA');
+ const created=await crmState(p),entry=Object.entries(created.leads).find(([,lead])=>lead.ig==='@novo.instagram.qa');
+ assert.ok(entry);const [id,lead]=entry;assert.equal(lead.nome,'Novo Instagram QA');
+ assert.equal(Object.keys(created.leads).length,8);
+ for(const [key,value] of Object.entries(before.leads))assert.deepEqual(created.leads[key],value);
+ assert.equal(Object.keys(created.activity).length,Object.keys(before.activity).length+1);
+ assert.equal((await atomicBatches(p)).length,batches.length+1);
+ await p.click('button[onclick="openModal(\''+id+'\')"]');
+ await p.fill('#f-cidade','Cidade revisada QA');await p.click('button[onclick="saveLead()"]');
+ await p.driver.wait(async()=>(await crmState(p)).leads[id].cidade==='Cidade revisada QA',5000);
+ const after=await crmState(p);assert.equal(after.leads[id].ig,'@novo.instagram.qa');assert.equal(after.leads[id].owner,lead.owner);
+ for(const [key,value] of Object.entries(before.leads))assert.deepEqual(after.leads[key],value);
+ assert.equal(Object.keys(after.activity).length,Object.keys(before.activity).length+2);
+ assert.equal((await atomicBatches(p)).length,batches.length+2);
+});

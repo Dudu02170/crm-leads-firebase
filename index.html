@@ -433,7 +433,7 @@ function activityHTML(value) {
   }).join('');
   return render(template.content.childNodes);
 }
-function igUrl(h) { if(!h) return null; const s=h.replace('@','').trim(); return s?`https://instagram.com/${s}`:null; }
+function igUrl(h) { if(typeof h!=='string'||!h) return null; const s=h.replace('@','').trim(); return s?`https://instagram.com/${s}`:null; }
 function leadPhoneDigits(value) { return typeof value==='string'?value.replace(/\D/g,''):''; }
 function waUrl(w) { const n=leadPhoneDigits(w); return n?`https://wa.me/${n}`:null; }
 
@@ -752,7 +752,7 @@ async function saveLead() {
     const igNorm = ig.replace('@','').toLowerCase();
     const duplicado = Object.entries(leads).find(([id, l]) => {
       if (editingId && id === editingId) return false; // ignora o próprio ao editar
-      return l.ig && l.ig.replace('@','').toLowerCase() === igNorm;
+      return typeof l.ig==='string' && l.ig && l.ig.replace('@','').toLowerCase() === igNorm;
     });
     if (duplicado) {
       const [,l] = duplicado;
