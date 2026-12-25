@@ -62,3 +62,6 @@ Durante **Contato feito hoje** ou **Concluir agendamento**, o editor daquele lea
 
 
 Se um campo editável do lead mudar nos dados recebidos enquanto o editor estiver aberto, salvar é bloqueado para evitar reenviar valores antigos. O rascunho fica disponível para consulta; cancele e reabra o lead para conferir os dados atuais antes de editar novamente. Mudanças apenas de responsável/metadados continuam preservadas. A verificação ocorre antes da gravação e não substitui controle transacional entre clientes.
+
+
+A busca da tabela também encontra texto de **Interesse / Produto**, com ou sem acentos e diferenças de caixa. Combina os filtros de acompanhamento e não duplica leads encontrados por mais de um campo. Valores legados não textuais são preservados; consultar não altera dados nem registra contato.

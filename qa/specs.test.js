@@ -1840,3 +1840,56 @@ scenario('instagram legado nao textual nao bloqueia cadastro edicao ou duplicata
  assert.equal(Object.keys(after.activity).length,Object.keys(before.activity).length+2);
  assert.equal((await atomicBatches(p)).length,batches.length+2);
 });
+
+async function interestSearchFixture25(p){
+ await lastContactFilterFixture13(p);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',{
+  'leads/qa1/interesse':'Resina epóxi cristal','leads/qa3/interesse':'Resina EPÓXI para madeira','leads/qa3/nome':'Epóxi QA',
+  'leads/qa2/interesse':'Pigmento <img src=x> "QA" &amp;','leads/qa4/interesse':123,
+  'leads/qa5/interesse':true,'leads/qa6/interesse':{produto:'Objeto QA'},'leads/qa7/interesse':null
+ }),'ok');
+}
+scenario('busca interesse ignora acentos combina acompanhamento e preserva tipos legados',async p=>{
+ await interestSearchFixture25(p);const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.match(await (await p.element('#search')).getAccessibleName(),/interesse/);
+ for(const query of ['  EPOXI  ','epóxi','EPÓXI']){
+  await p.fill('#search',query);assert.deepEqual((await listedIds(p)).sort(),['qa1','qa3']);
+ }
+ await p.select('#order-leads','nome');await p.select('#filter-owner','owner:Ana Equipe QA');await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');
+ await p.select('#filter-agenda','hoje');await contactPeriod(p,'2026-11-30','2026-11-30');await p.select('#filter-last-contact','sem');
+ assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await queueText(p),'1 de 8 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await contactPeriod(p,'2026-12-01','2026-11-30');await p.waitText('#contact-period-error','A data final do próximo contato deve ser igual ou posterior à inicial.');
+ assert.deepEqual(await listedIds(p),[]);await contactPeriod(p,'2026-11-30','2026-11-30');assert.deepEqual(await listedIds(p),['qa3']);
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'nome');
+ for(const query of ['pigmento','<img src=x>']){
+  await p.fill('#search',query);assert.deepEqual(await listedIds(p),['qa2']);
+  assert.equal(await p.driver.executeScript('return document.querySelector("#tbody tr").cells[3].textContent'),'Pigmento <img src=x> "QA" &amp;');
+  assert.equal(await p.driver.executeScript('return document.querySelectorAll("#tbody img").length'),0);
+ }
+ for(const query of ['123','true','[object object]','Objeto QA']){await p.fill('#search',query);assert.deepEqual(await listedIds(p),[]);}
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+
+scenario('busca interesse acompanha snapshot e edicao confirmada sem alterar agenda ou outros leads',async p=>{
+ await interestSearchFixture25(p);await p.fill('#search','epoxi');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#kanban .kcard").length'),8);
+ await p.click('button[onclick="switchTab(\'leads\')"]');assert.deepEqual((await listedIds(p)).sort(),['qa1','qa3']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.fill('#f-interesse','Pigmento pérola <b>QA</b>');
+ assert.deepEqual(await crmState(p),before);await p.click('button[onclick="saveLead()"]');
+ await p.driver.wait(async()=>(await crmState(p)).leads.qa1.interesse==='Pigmento pérola <b>QA</b>',5000);
+ assert.deepEqual(await listedIds(p),['qa3']);assert.equal(await (await p.element('#search')).getAttribute('value'),'epoxi');
+ const after=await crmState(p);
+ for(const field of ['data','proximoContato','owner','metadataQA'])assert.deepEqual(after.leads.qa1[field],before.leads.qa1[field]);
+ for(const [id,lead] of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(after.leads[id],lead);
+ assert.equal(Object.keys(after.activity).length,Object.keys(before.activity).length+1);assert.equal((await atomicBatches(p)).length,batches.length+1);
+ const savedWrites=await crmWrites(p),savedBatches=await atomicBatches(p);
+ await p.fill('#search','perola');assert.deepEqual(await listedIds(p),['qa1']);
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),after);assert.deepEqual(await crmWrites(p),savedWrites);assert.deepEqual(await atomicBatches(p),savedBatches);
+});

@@ -210,7 +210,7 @@
     <div id="tab-leads">
       <div class="stats-grid" id="stats-grid"></div>
       <div class="toolbar">
-        <input type="text" id="search" placeholder="Buscar nome, @handle, cidade ou telefone" aria-label="Buscar nome, Instagram, segmento, cidade ou telefone de WhatsApp" oninput="renderTable()">
+        <input type="text" id="search" placeholder="Buscar nome, @handle, cidade, telefone ou interesse" aria-label="Buscar nome, Instagram, segmento, cidade, telefone de WhatsApp ou interesse" oninput="renderTable()">
         <select id="filter-status" onchange="renderTable()">
           <option value="">Todos os status</option>
           <option>Prospect</option><option>Primeiro contato</option>
@@ -501,7 +501,7 @@ function getFiltered() {
   if(from&&until&&from>until)return [];
   return Object.entries(leads).filter(([id,l])=>{
     if(q){
-      const textMatch=[l.nome,l.ig,l.seg,typeof l.cidade==='string'?l.cidade:''].some(value=>normalizeLeadSearch(value).includes(q));
+      const textMatch=[l.nome,l.ig,l.seg,typeof l.cidade==='string'?l.cidade:'',typeof l.interesse==='string'?l.interesse:''].some(value=>normalizeLeadSearch(value).includes(q));
       const phoneMatch=phoneQuery.length>=3&&leadPhoneDigits(l.wa).includes(phoneQuery);
       if(!textMatch&&!phoneMatch)return false;
     }
