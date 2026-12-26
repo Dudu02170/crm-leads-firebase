@@ -1893,3 +1893,37 @@ scenario('busca interesse acompanha snapshot e edicao confirmada sem alterar age
  await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
  assert.deepEqual(await crmState(p),after);assert.deepEqual(await crmWrites(p),savedWrites);assert.deepEqual(await atomicBatches(p),savedBatches);
 });
+
+scenario('busca notas de acompanhamento combina filtros sem converter legado ou gravar',async p=>{
+ await interestSearchFixture25(p);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',{
+  'leads/qa1/notas':'Retornar orçamento na sexta',
+  'leads/qa3/notas':'ORÇAMENTO <b>QA</b>',
+  'leads/qa2/notas':12345,'leads/qa4/notas':true,'leads/qa5/notas':{texto:'Objeto notas QA'}
+ }),'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.match(await (await p.element('#search')).getAccessibleName(),/notas/);
+ for(const q of ['orcamento',' ORÇAMENTO ','ORÇAMENTO']){
+  await p.fill('#search',q);assert.deepEqual((await listedIds(p)).sort(),['qa1','qa3']);
+ }
+ await p.select('#filter-agenda','hoje');await p.select('#filter-owner','owner:Ana Equipe QA');
+ await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');
+ await contactPeriod(p,'2026-11-30','2026-11-30');await p.select('#filter-last-contact','sem');
+ assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await queueText(p),'1 de 8 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await p.click('#clear-lead-filters');await p.fill('#search','<b>QA</b>');assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#tbody b").length'),0);
+ for(const q of ['12345','Objeto notas QA','[object object]']){await p.fill('#search',q);assert.deepEqual(await listedIds(p),[]);}
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await p.fill('#search','retornar');await p.click('button[onclick="openModal(\'qa1\')"]');
+ await p.fill('#f-notas','Acompanhamento concluído QA');await p.click('button[onclick="saveLead()"]');
+ await p.driver.wait(async()=>(await crmState(p)).leads.qa1.notas==='Acompanhamento concluído QA',5000);
+ assert.deepEqual(await listedIds(p),[]);
+ const after=await crmState(p);
+ for(const field of ['data','proximoContato','owner','metadataQA'])assert.deepEqual(after.leads.qa1[field],before.leads.qa1[field]);
+ for(const [id,lead] of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(after.leads[id],lead);
+ assert.equal((await atomicBatches(p)).length,batches.length+1);
+ await p.fill('#search','concluido');assert.deepEqual(await listedIds(p),['qa1']);
+ assert.deepEqual(await crmState(p),after);
+});

@@ -256,3 +256,12 @@ A busca da tabela inclui o campo textual Interesse/Produto, com a normalização
 Aceitação: dois Selenium novos, total previsto 87 com os 85 anteriores e asserções preservados. Cobrem acentos decompostos, interseção completa de acompanhamento/período/resumo, erro e limpeza, marcação literal, tipos legados, navegação e edição confirmada do interesse com preservação de agenda/responsável/metadados/outros leads e contagem de lotes/atividades. Consultas não geram escritas. Sintaxe e getFiltered real com DOM mínimo aprovados localmente; conferir regressão integral e logs no Actions/PR #2.
 
 Limites: Chrome real com Firebase em memória, sem validar SDK, regras, autenticação, durabilidade ou concorrência Firebase reais. Não muda esquema, persistência, suporte, dependências ou campos de outros fluxos; sem backend Java existente, migração, dados reais ou contato externo. Branch feat/proximo-contato para qa/test-automation, PR #2 dependente do #1 aberto; fora da main.
+
+
+## 26/12/2026 — Buscar notas de acompanhamento
+
+A busca inclui notas textuais com a normalização existente de acentos/caixa/espaços externos e todos os filtros de acompanhamento. Não duplica leads que correspondam em mais de um campo, não converte notas legadas não textuais nem grava por consultar. O campo anuncia notas no rótulo/placeholder. Snapshot após edição reaplica a busca.
+
+Aceitação: um Selenium novo, 88 previstos com os 87 anteriores intactos, cobre três formas acentuadas, interseção completa, resumo, marcação literal, números/objetos legados, limpeza sem escritas e edição confirmada com agenda/responsável/outros leads preservados. Sintaxe aprovada; conferir Actions/logs no PR #2.
+
+Limites: Chrome real e Firebase em memória; não valida SDK/regras/autenticação/durabilidade/concorrência reais. Sem backend Java, alteração de esquema/dependências, migração ou contato externo. Branch feat/proximo-contato para qa/test-automation, PR #1 aberto; fora da main.
