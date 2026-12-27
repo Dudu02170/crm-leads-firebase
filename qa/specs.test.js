@@ -1927,3 +1927,24 @@ scenario('busca notas de acompanhamento combina filtros sem converter legado ou 
  await p.fill('#search','concluido');assert.deepEqual(await listedIds(p),['qa1']);
  assert.deepEqual(await crmState(p),after);
 });
+
+scenario('nome Z A preserva desempate combina acompanhamento e nao grava',async p=>{
+ await interestSearchFixture25(p);const initial=await crmState(p);
+ const fixture={qa1:{...initial.leads.qa1,nome:'Lead 2 QA'},qa2:{...initial.leads.qa2,nome:'Lead 10 QA'},qa3:{...initial.leads.qa3,nome:'Lead 10 QA'}};
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update({leads:arguments[0]}).then(()=>done("ok"),e=>done(String(e)))',fixture),'ok');
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#order-leads','nome-desc');assert.deepEqual(await listedIds(p),['qa2','qa3','qa1']);
+ await p.select('#order-leads','nome');assert.deepEqual(await listedIds(p),['qa1','qa2','qa3']);
+ await p.select('#order-leads','nome-desc');await p.fill('#search','epoxi');
+ assert.deepEqual(await listedIds(p),['qa3','qa1']);
+ await p.select('#filter-agenda','hoje');await p.select('#filter-last-contact','sem');
+ assert.deepEqual(await listedIds(p),['qa3']);
+ await p.fill('#search','sem correspondencia');assert.deepEqual(await listedIds(p),[]);
+ await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'nome-desc');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.deepEqual(await listedIds(p),['qa2','qa3','qa1']);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.deepEqual(await listedIds(p),['qa2','qa3','qa1']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});

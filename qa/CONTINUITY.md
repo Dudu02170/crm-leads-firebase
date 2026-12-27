@@ -265,3 +265,8 @@ A busca inclui notas textuais com a normalização existente de acentos/caixa/es
 Aceitação: um Selenium novo, 88 previstos com os 87 anteriores intactos, cobre três formas acentuadas, interseção completa, resumo, marcação literal, números/objetos legados, limpeza sem escritas e edição confirmada com agenda/responsável/outros leads preservados. Sintaxe aprovada; conferir Actions/logs no PR #2.
 
 Limites: Chrome real e Firebase em memória; não valida SDK/regras/autenticação/durabilidade/concorrência reais. Sem backend Java, alteração de esquema/dependências, migração ou contato externo. Branch feat/proximo-contato para qa/test-automation, PR #1 aberto; fora da main.
+
+
+## 27/12/2026 — Nome Z–A na fila
+
+A tabela oferece Nome (Z–A), com comparação pt-BR/números naturais e desempate por ID ascendente, como em A–Z. Combina filtros, preserva escolha ao limpar/navegar e não grava. Um Selenium novo cobre números 2/10, nomes iguais, busca/agenda/último contato, vazio/limpeza/foco, funil/retorno e estado/lotes/atividades intactos. Os 88 anteriores ficam preservados; 89 previstos. Sintaxe aprovada; conferir Actions/logs no PR #2. Chrome com Firebase em memória, sem SDK/regras/concorrência real, backend Java, migração, dependências ou contato externo. Branch feat/proximo-contato para qa/test-automation, PR #1 aberto; fora da main.
