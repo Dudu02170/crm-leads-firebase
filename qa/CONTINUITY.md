@@ -270,3 +270,12 @@ Limites: Chrome real e Firebase em memória; não valida SDK/regras/autenticaç�
 ## 27/12/2026 — Nome Z–A na fila
 
 A tabela oferece Nome (Z–A), com comparação pt-BR/números naturais e desempate por ID ascendente, como em A–Z. Combina filtros, preserva escolha ao limpar/navegar e não grava. Um Selenium novo cobre números 2/10, nomes iguais, busca/agenda/último contato, vazio/limpeza/foco, funil/retorno e estado/lotes/atividades intactos. Os 88 anteriores ficam preservados; 89 previstos. Sintaxe aprovada; conferir Actions/logs no PR #2. Chrome com Firebase em memória, sem SDK/regras/concorrência real, backend Java, migração, dependências ou contato externo. Branch feat/proximo-contato para qa/test-automation, PR #1 aberto; fora da main.
+
+
+## 28/12/2026 — Links de WhatsApp sem extrair números de texto
+
+A tabela gera wa.me apenas para telefone textual com dígitos e formatação usual (sinal + inicial, espaços, parênteses, pontos e hífens). Textos com letras/domínios e tipos legados não textuais não viram destinos acidentalmente; dados e busca permanecem preservados. Não valida existência, titularidade ou entrega do número.
+
+Aceitação: um Selenium novo cobre telefones formatados, texto/identificador de grupo, números/booleanos/objetos legados e formatação sem dígitos; ordenação, consulta/limpeza e navegação sem escritas; snapshot válido restaura o link. Os 89 cenários anteriores permanecem intactos, 90 previstos. Conferir Actions/logs no PR #2.
+
+Limites: Chrome real com Firebase em memória; não executa WhatsApp nem autenticação/regras/durabilidade Firebase reais. Sem backend Java compatível, migração ou dependência nova. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.

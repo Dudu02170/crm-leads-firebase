@@ -1948,3 +1948,33 @@ scenario('nome Z A preserva desempate combina acompanhamento e nao grava',async 
  assert.deepEqual(await listedIds(p),['qa2','qa3','qa1']);
  assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
 });
+
+scenario('WhatsApp exige telefone formatado sem converter texto ou legado e acompanha snapshot',async p=>{
+ await interestSearchFixture25(p);
+ const update=async values=>assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',values),'ok');
+ await update({
+  'leads/qa1/wa':' +55 (11) 90000-0001 ',
+  'leads/qa2/wa':'ramal 12345',
+  'leads/qa3/wa':'550000000001@g.us',
+  'leads/qa4/wa':12345,
+  'leads/qa5/wa':true,
+  'leads/qa6/wa':{numero:'5511900000006'},
+  'leads/qa7/wa':' +().- ',
+  'leads/qa8/wa':'55 11 90000.0008'
+ });
+ const links=()=>p.driver.executeScript(`return Object.fromEntries(Array.from(document.querySelectorAll("#tbody tr")).map(tr=>[tr.querySelector('button[onclick^="openModal("]').getAttribute("onclick").split("'")[1],tr.querySelector(".wa-link")?.getAttribute("href")??null]))`);
+ const expected={qa1:'https://wa.me/5511900000001',qa2:null,qa3:null,qa4:null,qa5:null,qa6:null,qa7:null,qa8:'https://wa.me/5511900000008'};
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.deepEqual(await links(),expected);
+ await p.select('#order-leads','nome-desc');assert.deepEqual(await links(),expected);
+ await p.fill('#search','ramal');assert.deepEqual(await listedIds(p),[]);
+ await p.click('#clear-lead-filters');assert.deepEqual(await links(),expected);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ await update({'leads/qa2/wa':'+55 (11) 90000-0002'});
+ assert.deepEqual(await links(),{...expected,qa2:'https://wa.me/5511900000002'});
+ const after=await crmState(p),afterWrites=await crmWrites(p),afterBatches=await atomicBatches(p);
+ assert.deepEqual(after,{...before,leads:{...before.leads,qa2:{...before.leads.qa2,wa:'+55 (11) 90000-0002'}}});
+ await p.click('button[onclick="switchTab(\'kanban\')"]');await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.deepEqual(await links(),{...expected,qa2:'https://wa.me/5511900000002'});
+ assert.deepEqual(await crmState(p),after);assert.deepEqual(await crmWrites(p),afterWrites);assert.deepEqual(await atomicBatches(p),afterBatches);
+});
