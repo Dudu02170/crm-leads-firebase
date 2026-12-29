@@ -279,3 +279,12 @@ A tabela gera wa.me apenas para telefone textual com dígitos e formatação usu
 Aceitação: um Selenium novo cobre telefones formatados, texto/identificador de grupo, números/booleanos/objetos legados e formatação sem dígitos; ordenação, consulta/limpeza e navegação sem escritas; snapshot válido restaura o link. Os 89 cenários anteriores permanecem intactos, 90 previstos. Conferir Actions/logs no PR #2.
 
 Limites: Chrome real com Firebase em memória; não executa WhatsApp nem autenticação/regras/durabilidade Firebase reais. Sem backend Java compatível, migração ou dependência nova. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## 29/12/2026 — Filtrar presença de link de WhatsApp
+
+A tabela oferece Todos os links, Com link e Sem link, reutilizando waUrl para manter a consulta coerente com a apresentação. Combina busca, responsável, status, segmento, agenda, período, último contato e ordenação/resumo. Seleção permanece ao navegar e acompanha snapshot/edição confirmada; Limpar filtros remove o critério sem perder a ordenação. Tipos legados não textuais continuam intactos, na consulta Sem link. Funil mantém visão global.
+
+Aceitação: dois Selenium novos, 92 previstos com os 90 anteriores intactos, cobrem telefones formatados e tipos incompatíveis/sem dígitos, interseção completa/resumo/vazio, limpeza/foco, navegação, ausência de escritas por consulta, snapshot válido e edição de telefone com agenda/responsável/metadados/outros leads preservados e um lote/atividade de edição. Sintaxe e consultas locais do getFiltered real; conferir Actions e logs no PR #2.
+
+Limites: link gerado não comprova existência, titularidade ou entrega do número. Não abre links nem envia contatos. Chrome real com Firebase em memória, sem SDK/regras/auth/durabilidade/concorrência reais, backend Java, migração ou dependência nova. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.

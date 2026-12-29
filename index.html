@@ -224,6 +224,11 @@
           <option value="">Todos os responsáveis</option>
           <option value="none">Sem responsável</option>
         </select>
+        <select id="filter-whatsapp" aria-label="Filtrar link de WhatsApp" aria-describedby="whatsapp-filter-help" onchange="renderTable()">
+          <option value="">Todos os links de WhatsApp</option>
+          <option value="com">Com link de WhatsApp</option>
+          <option value="sem">Sem link de WhatsApp</option>
+        </select>
         <select id="filter-agenda" aria-label="Filtrar próximos contatos" onchange="renderTable()">
           <option value="">Todos os agendamentos</option>
           <option value="pendente">Hoje ou atrasados</option>
@@ -254,6 +259,7 @@
         <button class="btn" id="clear-lead-filters" type="button" onclick="clearLeadFilters()" disabled>Limpar filtros</button>
         <button class="btn btn-primary" onclick="openModal()">+ Novo lead</button>
       </div>
+      <p id="whatsapp-filter-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Filtra pela presença do link gerado na tabela. Não verifica se o número existe ou recebe mensagens; consultar não abre o WhatsApp.</p>
       <p id="contact-period-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Limites inclusivos do próximo contato, combinados com a agenda e os outros filtros. Sem datas, mantém todos os agendamentos da consulta.</p>
       <p id="last-contact-help" style="font-size:13px;color:var(--text2);margin:0 0 8px">Último contato pelo calendário local: a faixa recente inclui hoje e o sétimo dia anterior. O filtro de mais de 7 dias inclui todos os status. Sem data válida indica informação ausente ou inválida, não comprova ausência de contato. Data futura indica um último contato posterior a hoje.</p>
       <p id="contact-period-error" role="alert" hidden style="color:var(--red-text);margin:0 0 8px"></p>
@@ -499,6 +505,7 @@ function getFiltered() {
   const agenda=document.getElementById('filter-agenda').value;
   const owner=document.getElementById('filter-owner').value;
   const lastContact=document.getElementById('filter-last-contact').value;
+  const whatsapp=document.getElementById('filter-whatsapp').value;
   const today=todayLocalISO(),weekEnd=agenda==='semana'?offsetContactDate(today,6):'';
   const tomorrow=agenda==='amanha'?offsetContactDate(today,1):'';
   const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
@@ -509,6 +516,8 @@ function getFiltered() {
       const phoneMatch=phoneQuery.length>=3&&leadPhoneDigits(l.wa).includes(phoneQuery);
       if(!textMatch&&!phoneMatch)return false;
     }
+    if(whatsapp==='com'&&!waUrl(l.wa))return false;
+    if(whatsapp==='sem'&&waUrl(l.wa))return false;
     if(fs&&l.status!==fs)return false;
     if(fg&&l.seg!==fg)return false;
     const assigned=leadOwner(l);
@@ -598,7 +607,7 @@ function compareLastContact(a,b,recentAsOf='') {
   return (a.nome||'').localeCompare(b.nome||'','pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id));
 }
 
-const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until','filter-last-contact'];
+const LEAD_FILTER_IDS=['search','filter-status','filter-seg','filter-owner','filter-agenda','filter-contact-from','filter-contact-until','filter-last-contact','filter-whatsapp'];
 function clearLeadFilters() {
   LEAD_FILTER_IDS.forEach(id=>document.getElementById(id).value='');
   renderTable();

@@ -65,3 +65,6 @@ Se um campo editável do lead mudar nos dados recebidos enquanto o editor estive
 
 
 A busca da tabela também encontra texto de **Interesse / Produto**, com ou sem acentos e diferenças de caixa. Combina os filtros de acompanhamento e não duplica leads encontrados por mais de um campo. Valores legados não textuais são preservados; consultar não altera dados nem registra contato.
+
+
+O filtro **Link de WhatsApp** separa leads com ou sem o link gerado na tabela e combina com a fila de acompanhamento. Usa os mesmos critérios de telefone da apresentação; não verifica existência/titularidade do número nem abre ou envia mensagens. A seleção permanece na navegação e acompanha os dados recebidos e edições confirmadas; **Limpar filtros** remove também esse critério. Consultar não grava.

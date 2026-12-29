@@ -1978,3 +1978,65 @@ scenario('WhatsApp exige telefone formatado sem converter texto ou legado e acom
  assert.deepEqual(await links(),{...expected,qa2:'https://wa.me/5511900000002'});
  assert.deepEqual(await crmState(p),after);assert.deepEqual(await crmWrites(p),afterWrites);assert.deepEqual(await atomicBatches(p),afterBatches);
 });
+
+async function whatsappFilterFixture29(p){
+ await interestSearchFixture25(p);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',{
+  'leads/qa1/wa':'+55 (11) 90000-0001','leads/qa2/wa':'ramal 12345',
+  'leads/qa3/wa':'55 11 90000.0003','leads/qa4/wa':12345,'leads/qa5/wa':true,
+  'leads/qa6/wa':{numero:'5511900000006'},'leads/qa7/wa':' +().- ','leads/qa8/wa':null
+ }),'ok');
+}
+scenario('filtro de link WhatsApp combina acompanhamento limpa e preserva legado sem gravar',async p=>{
+ await whatsappFilterFixture29(p);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.equal(await (await p.element('#filter-whatsapp')).getAttribute('aria-describedby'),'whatsapp-filter-help');
+ await p.select('#filter-whatsapp','com');assert.deepEqual((await listedIds(p)).sort(),['qa1','qa3']);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#tbody .wa-link").length'),2);
+ await p.select('#filter-whatsapp','sem');assert.deepEqual((await listedIds(p)).sort(),['qa2','qa4','qa5','qa6','qa7','qa8']);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#tbody .wa-link").length'),0);
+ await p.select('#filter-whatsapp','com');await p.select('#order-leads','nome-desc');
+ await p.fill('#search','epoxi');await p.select('#filter-owner','owner:Ana Equipe QA');
+ await p.select('#filter-status','Prospect');await p.select('#filter-seg','Artesanato/Ateliê');
+ await p.select('#filter-agenda','hoje');await contactPeriod(p,'2026-11-30','2026-11-30');await p.select('#filter-last-contact','sem');
+ assert.deepEqual(await listedIds(p),['qa3']);
+ assert.equal(await queueText(p),'1 de 8 leads nesta consulta · 0 atrasados · 1 para hoje · 0 futuros · 0 sem agendamento');
+ await p.select('#filter-whatsapp','sem');assert.deepEqual(await listedIds(p),[]);
+ assert.equal(await queueText(p),'0 de 8 leads nesta consulta · 0 atrasados · 0 para hoje · 0 futuros · 0 sem agendamento');
+ await p.click('#clear-lead-filters');
+ assert.equal(await (await p.element('#filter-whatsapp')).getAttribute('value'),'');
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'nome-desc');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.equal(await (await p.element('#clear-lead-filters')).isEnabled(),false);
+ assert.equal((await listedIds(p)).length,8);
+ await p.select('#filter-whatsapp','com');
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#kanban .kcard").length'),8);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-whatsapp')).getAttribute('value'),'com');
+ assert.deepEqual((await listedIds(p)).sort(),['qa1','qa3']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+});
+scenario('filtro WhatsApp acompanha snapshot e edicao confirmada preservando agenda e outros leads',async p=>{
+ await whatsappFilterFixture29(p);await p.select('#filter-whatsapp','com');
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update({"leads/qa2/wa":"+55 (11) 90000-0002"}).then(()=>done("ok"),e=>done(String(e)))'),'ok');
+ assert.deepEqual((await listedIds(p)).sort(),['qa1','qa2','qa3']);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.click('button[onclick="openModal(\'qa1\')"]');await p.fill('#f-wa','');
+ assert.deepEqual(await crmState(p),before);await p.click('button[onclick="saveLead()"]');
+ await p.driver.wait(async()=>(await crmState(p)).leads.qa1.wa==='',5000);
+ assert.deepEqual((await listedIds(p)).sort(),['qa2','qa3']);
+ assert.equal(await (await p.element('#filter-whatsapp')).getAttribute('value'),'com');
+ const after=await crmState(p);
+ for(const field of ['data','proximoContato','owner','metadataQA'])assert.deepEqual(after.leads.qa1[field],before.leads.qa1[field]);
+ for(const [id,lead] of Object.entries(before.leads))if(id!=='qa1')assert.deepEqual(after.leads[id],lead);
+ assert.equal(Object.keys(after.activity).length,Object.keys(before.activity).length+1);
+ assert.equal((await atomicBatches(p)).length,batches.length+1);
+ const editedWrites=(await crmWrites(p)).slice(writes.length);
+ assert.deepEqual(editedWrites.filter(w=>w.path.startsWith('leads/')).map(w=>w.path),leadEditPaths('qa1'));
+ assert.equal(editedWrites.filter(w=>w.path.startsWith('activity/')).length,1);
+ const afterWrites=await crmWrites(p),afterBatches=await atomicBatches(p);
+ await p.select('#filter-whatsapp','sem');assert.deepEqual((await listedIds(p)).sort(),['qa1','qa4','qa5','qa6','qa7','qa8']);
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
+ assert.deepEqual(await crmState(p),after);assert.deepEqual(await crmWrites(p),afterWrites);assert.deepEqual(await atomicBatches(p),afterBatches);
+});
