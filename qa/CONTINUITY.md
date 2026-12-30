@@ -297,3 +297,6 @@ igUrl agora aceita somente identificador simples com letras ASCII/dígitos/ponto
 Aceitação: um Selenium novo confere tabela/funil, ordenação/limpeza sem escritas e recuperação por snapshot preservando outros dados. Os 92 cenários anteriores ficam intactos, 93 previstos. Sintaxe e sonda com cinco reproduções/recusas e três positivos aprovadas; conferir Actions/logs.
 
 Chrome com Firebase em memória e dados fictícios, sem abrir Instagram, autenticação/regras/durabilidade Firebase reais, backend Java, migração ou dependências novas. Branch feat/proximo-contato para qa/test-automation, PR #2 depende do #1 aberto; fora da main.
+
+
+Regressão 52819177873: 92/93 passaram; a asserção anterior de texto literal detectou que identificador textual sem link havia desaparecido da tabela. Corrigida a aplicação: tabela/funil exibem texto escapado sem âncora para esses valores. Asserções e os 93 cenários preservados; nova validação integral necessária.

@@ -666,7 +666,7 @@ function renderTable() {
         <div><div>${escapeHTML(l.nome||'—')}</div>
         ${city?`<div class="lead-city">${escapeHTML(city)}</div>`:''}
         <div style="display:flex;gap:6px;margin-top:2px">
-          ${igH?`<a class="ig-link" href="${escapeHTML(igH)}" target="_blank">${escapeHTML(l.ig)}</a>`:''}
+          ${igH?`<a class="ig-link" href="${escapeHTML(igH)}" target="_blank">${escapeHTML(l.ig)}</a>`:typeof l.ig==='string'&&l.ig?`<span>${escapeHTML(l.ig)}</span>`:''}
           ${waH?`<a class="wa-link" href="${escapeHTML(waH)}" target="_blank">WhatsApp</a>`:''}
         </div></div>
       </div></td>
@@ -704,7 +704,7 @@ function renderKanban() {
           ${l.notas?`<div class="kcard-nota">${escapeHTML(l.notas)}</div>`:''}
           ${validContactDate(l.proximoContato)?`<div class="kcard-next">Próximo contato: ${nextContactBadge(l.proximoContato)}</div>`:''}
           <div class="kcard-footer">
-            ${igH?`<a class="kcard-ig" href="${escapeHTML(igH)}" target="_blank" onclick="event.stopPropagation()">${escapeHTML(l.ig)}</a>`:'<span></span>'}
+            ${igH?`<a class="kcard-ig" href="${escapeHTML(igH)}" target="_blank" onclick="event.stopPropagation()">${escapeHTML(l.ig)}</a>`:typeof l.ig==='string'&&l.ig?`<span>${escapeHTML(l.ig)}</span>`:'<span></span>'}
             ${d!==null?`<span style="font-size:10px;color:${dc};font-weight:500">${d<0?'Data futura':d+'d'}</span>`:''}
           </div>
         </div>`;
