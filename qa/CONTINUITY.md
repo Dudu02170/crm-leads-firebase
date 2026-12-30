@@ -288,3 +288,12 @@ A tabela oferece Todos os links, Com link e Sem link, reutilizando waUrl para ma
 Aceitação: dois Selenium novos, 92 previstos com os 90 anteriores intactos, cobrem telefones formatados e tipos incompatíveis/sem dígitos, interseção completa/resumo/vazio, limpeza/foco, navegação, ausência de escritas por consulta, snapshot válido e edição de telefone com agenda/responsável/metadados/outros leads preservados e um lote/atividade de edição. Sintaxe e consultas locais do getFiltered real; conferir Actions e logs no PR #2.
 
 Limites: link gerado não comprova existência, titularidade ou entrega do número. Não abre links nem envia contatos. Chrome real com Firebase em memória, sem SDK/regras/auth/durabilidade/concorrência reais, backend Java, migração ou dependência nova. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## 30/12/2026 — Instagram sem converter texto em destino
+
+igUrl agora aceita somente identificador simples com letras ASCII/dígitos/ponto/sublinhado e @ opcional inicial, com ao menos um caractere além de pontos. URL, espaço interno, @ interno/duplicado e tipos incompatíveis não viram links. Mantém texto armazenado, busca, formulário e duplicatas; não valida existência/titularidade de perfil.
+
+Aceitação: um Selenium novo confere tabela/funil, ordenação/limpeza sem escritas e recuperação por snapshot preservando outros dados. Os 92 cenários anteriores ficam intactos, 93 previstos. Sintaxe e sonda com cinco reproduções/recusas e três positivos aprovadas; conferir Actions/logs.
+
+Chrome com Firebase em memória e dados fictícios, sem abrir Instagram, autenticação/regras/durabilidade Firebase reais, backend Java, migração ou dependências novas. Branch feat/proximo-contato para qa/test-automation, PR #2 depende do #1 aberto; fora da main.

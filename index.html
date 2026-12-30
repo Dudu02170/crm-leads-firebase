@@ -440,7 +440,13 @@ function activityHTML(value) {
   }).join('');
   return render(template.content.childNodes);
 }
-function igUrl(h) { if(typeof h!=='string'||!h) return null; const s=h.replace('@','').trim(); return s?`https://instagram.com/${s}`:null; }
+function igUrl(h) {
+  if(typeof h!=='string')return null;
+  const handle=h.trim().replace(/^@/,'');
+  // Apenas identificador simples; não transformar URLs/texto em destinos.
+  return /^[a-zA-Z0-9._]+$/.test(handle)&&/[a-zA-Z0-9_]/.test(handle)
+    ?`https://instagram.com/${handle}`:null;
+}
 function leadPhoneDigits(value) { return typeof value==='string'?value.replace(/\D/g,''):''; }
 function waUrl(w) {
   if(typeof w!=='string'||!/^\+?[\d\s().-]+$/.test(w.trim()))return null;

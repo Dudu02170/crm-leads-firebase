@@ -2040,3 +2040,23 @@ scenario('filtro WhatsApp acompanha snapshot e edicao confirmada preservando age
  await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,8);
  assert.deepEqual(await crmState(p),after);assert.deepEqual(await crmWrites(p),afterWrites);assert.deepEqual(await atomicBatches(p),afterBatches);
 });
+
+scenario('Instagram nao transforma URL texto ou arroba interna em link e recupera por snapshot',async p=>{
+ await instagramTypeFixture24(p);
+ const values={'leads/qa1/ig':'https://example.invalid/perfil','leads/qa2/ig':'nome@qa','leads/qa3/ig':'@nome com espaço','leads/qa4/ig':'...','leads/qa5/ig':' @Valido.qa_5 ','leads/qa6/ig':'@@duplicado','leads/qa7/ig':'perfil.qa_7'};
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update(arguments[0]).then(()=>done("ok"),e=>done(String(e)))',values),'ok');
+ const links=()=>p.driver.executeScript('return [...document.querySelectorAll("#tbody .ig-link")].map(a=>a.getAttribute("href")).sort()');
+ const expected=['https://instagram.com/Valido.qa_5','https://instagram.com/perfil.qa_7'];
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ assert.deepEqual(await links(),expected);
+ await p.select('#order-leads','nome-desc');await p.click('#clear-lead-filters');
+ assert.deepEqual(await links(),expected);
+ await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#kanban .kcard-ig")].map(a=>a.getAttribute("href")).sort()'),expected);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update({"leads/qa2/ig":"@corrigido.qa"}).then(()=>done("ok"),e=>done(String(e)))'),'ok');
+ assert.deepEqual(await links(),[...expected,'https://instagram.com/corrigido.qa'].sort());
+ const after=await crmState(p);
+ assert.deepEqual(after,{...before,leads:{...before.leads,qa2:{...before.leads.qa2,ig:'@corrigido.qa'}}});
+});
