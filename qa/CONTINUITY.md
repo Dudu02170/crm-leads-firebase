@@ -300,3 +300,12 @@ Chrome com Firebase em memória e dados fictícios, sem abrir Instagram, autenti
 
 
 Regressão 52819177873: 92/93 passaram; a asserção anterior de texto literal detectou que identificador textual sem link havia desaparecido da tabela. Corrigida a aplicação: tabela/funil exibem texto escapado sem âncora para esses valores. Asserções e os 93 cenários preservados; nova validação integral necessária.
+
+
+## 31/12/2026 — Agenda dos próximos 30 dias
+
+O seletor de próximos contatos oferece intervalo de hoje até hoje +29 dias, ambos inclusivos, pelo calendário local. Não corresponde a mês civil. Combina os filtros e o período manual existentes, acompanha snapshot/navegação e é removido por Limpar filtros sem perder a ordenação. Consultar não grava dados.
+
+Aceitação: três Selenium novos cobrem bordas, ontem/fora/ausência/data impossível, virada de ano e fevereiro bissexto em São Paulo, interseção/resumo/vazio/limpeza/foco, funil global e atualização do snapshot. Os 93 anteriores permanecem intactos; 96 previstos. Conferir Actions e logs no PR #2.
+
+Chrome com Firebase em memória e dados fictícios; sem autenticação/regras/durabilidade/concorrência Firebase reais, backend Java, migração, dependência nova ou contato externo. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.

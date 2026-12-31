@@ -237,6 +237,7 @@
           <option value="atrasado">Somente atrasados</option>
           <option value="futuro">Futuros</option>
           <option value="semana">Próximos 7 dias (inclui hoje)</option>
+          <option value="30dias">Próximos 30 dias (inclui hoje)</option>
           <option value="sem">Sem próximo contato</option>
         </select>
         <label>Próximo contato de <input type="date" id="filter-contact-from" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
@@ -514,6 +515,7 @@ function getFiltered() {
   const whatsapp=document.getElementById('filter-whatsapp').value;
   const today=todayLocalISO(),weekEnd=agenda==='semana'?offsetContactDate(today,6):'';
   const tomorrow=agenda==='amanha'?offsetContactDate(today,1):'';
+  const thirtyDayEnd=agenda==='30dias'?offsetContactDate(today,29):'';
   const from=document.getElementById('filter-contact-from')?.value||'',until=document.getElementById('filter-contact-until')?.value||'';
   if(from&&until&&from>until)return [];
   return Object.entries(leads).filter(([id,l])=>{
@@ -543,6 +545,7 @@ function getFiltered() {
     if(agenda==='atrasado'&&(!scheduled||l.proximoContato>=today))return false;
     if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
     if(agenda==='semana'&&(!scheduled||l.proximoContato<today||l.proximoContato>weekEnd))return false;
+    if(agenda==='30dias'&&(!scheduled||l.proximoContato<today||l.proximoContato>thirtyDayEnd))return false;
     if(agenda==='sem'&&scheduled)return false;
     return true;
   }).map(([id,l])=>({...l,id}));
