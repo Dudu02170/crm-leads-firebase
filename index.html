@@ -239,6 +239,7 @@
           <option value="semana">Próximos 7 dias (inclui hoje)</option>
           <option value="30dias">Próximos 30 dias (inclui hoje)</option>
           <option value="sem">Sem próximo contato</option>
+          <option value="invalido">Data de próximo contato inválida</option>
         </select>
         <label>Próximo contato de <input type="date" id="filter-contact-from" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
         <label>Até <input type="date" id="filter-contact-until" aria-label="Próximo contato até" aria-describedby="contact-period-help" oninput="renderTable()" onchange="renderTable()" style="max-width:160px"></label>
@@ -546,6 +547,7 @@ function getFiltered() {
     if(agenda==='futuro'&&(!scheduled||l.proximoContato<=today))return false;
     if(agenda==='semana'&&(!scheduled||l.proximoContato<today||l.proximoContato>weekEnd))return false;
     if(agenda==='30dias'&&(!scheduled||l.proximoContato<today||l.proximoContato>thirtyDayEnd))return false;
+    if(agenda==='invalido'&&(scheduled||l.proximoContato==null||l.proximoContato===''))return false;
     if(agenda==='sem'&&scheduled)return false;
     return true;
   }).map(([id,l])=>({...l,id}));

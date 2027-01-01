@@ -309,3 +309,12 @@ O seletor de próximos contatos oferece intervalo de hoje até hoje +29 dias, am
 Aceitação: três Selenium novos cobrem bordas, ontem/fora/ausência/data impossível, virada de ano e fevereiro bissexto em São Paulo, interseção/resumo/vazio/limpeza/foco, funil global e atualização do snapshot. Os 93 anteriores permanecem intactos; 96 previstos. Conferir Actions e logs no PR #2.
 
 Chrome com Firebase em memória e dados fictícios; sem autenticação/regras/durabilidade/concorrência Firebase reais, backend Java, migração, dependência nova ou contato externo. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## 01/01/2027 — Revisar datas inválidas de próximo contato
+
+A agenda oferece Data de próximo contato inválida para valores informados que não passam por validContactDate. Exclui ausente/null/texto vazio; inclui datas impossíveis/formato incompatível e tipos legados não textuais. Sem próximo contato conserva seu comportamento anterior. Combina busca/período/ordem, acompanha snapshot/navegação e limpeza; não converte, repara ou grava dados.
+
+Aceitação: um Selenium novo cobre quatro inválidos, ausências e data válida, interseção com busca/período, funil global, limpeza/foco/ordem e snapshot corrigido com estado/escritas completos preservados. Os 96 anteriores ficam intactos; 97 previstos. Conferir Actions/logs no PR #2.
+
+Chrome com Firebase em memória e dados fictícios; sem Firebase/SDK/regras/autorização/concorrência reais, backend Java, migração, dependência nova ou contato externo. Branch feat/proximo-contato para qa/test-automation, dependente do PR #1 aberto; fora da main.

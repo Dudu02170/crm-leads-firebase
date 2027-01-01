@@ -2100,3 +2100,26 @@ for(const fixture of [
  assert.equal(await queueText(p),'2 de 7 leads nesta consulta · 0 atrasados · 1 para hoje · 1 futuro · 0 sem agendamento');
  assert.deepEqual(await crmState(p),received);assert.deepEqual(await crmWrites(p),receivedWrites);assert.deepEqual(await atomicBatches(p),receivedBatches);
 });
+
+scenario('agenda invalida separa valores informados de ausencias combina busca e acompanha snapshot sem gravar',async p=>{
+ await ownerFixture(p);await nextWeekFixture(p,['2026-02-30','2026-2-3',123,false,'',null,'2026-11-30']);
+ const before=await crmState(p),writes=await crmWrites(p),batches=await atomicBatches(p);
+ await p.select('#filter-agenda','invalido');
+ assert.deepEqual((await listedIds(p)).sort(),['qa1','qa2','qa3','qa4']);
+ await p.fill('#search','CARLA');assert.deepEqual(await listedIds(p),['qa3']);
+ await contactPeriod(p,'2026-11-01','2026-11-30');assert.deepEqual(await listedIds(p),[]);
+ await contactPeriod(p,'','');await p.fill('#search','');
+ await p.select('#order-leads','nome');await p.click('button[onclick="switchTab(\'kanban\')"]');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll(".kcard").length'),7);
+ await p.click('button[onclick="switchTab(\'leads\')"]');
+ assert.equal(await (await p.element('#filter-agenda')).getAttribute('value'),'invalido');
+ assert.deepEqual((await listedIds(p)).sort(),['qa1','qa2','qa3','qa4']);
+ assert.deepEqual(await crmState(p),before);assert.deepEqual(await crmWrites(p),writes);assert.deepEqual(await atomicBatches(p),batches);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.firebase.database().ref().update({"leads/qa1/proximoContato":"2026-11-30"}).then(()=>done("ok"),e=>done(String(e)))'),'ok');
+ const received=await crmState(p),receivedWrites=await crmWrites(p),receivedBatches=await atomicBatches(p);
+ assert.deepEqual((await listedIds(p)).sort(),['qa2','qa3','qa4']);
+ await p.click('#clear-lead-filters');assert.equal((await listedIds(p)).length,7);
+ assert.equal(await (await p.element('#order-leads')).getAttribute('value'),'nome');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'search');
+ assert.deepEqual(await crmState(p),received);assert.deepEqual(await crmWrites(p),receivedWrites);assert.deepEqual(await atomicBatches(p),receivedBatches);
+});
